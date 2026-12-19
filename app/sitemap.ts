@@ -1,29 +1,25 @@
 import type { MetadataRoute } from "next";
 import { projects } from "@/components/data";
 import { getAllPostMeta } from "@/lib/cms";
+import { locales } from "@/lib/i18n";
+import { localePath } from "@/lib/routes";
+import { SITE_URL } from "@/lib/site";
 
-const SITE_URL = "https://alomari.dev";
-
+/** Every page, once per language, each entry pointing at its translation. */
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: SITE_URL, lastModified: now, changeFrequency: "monthly", priority: 1 },
-    { url: `${SITE_URL}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+  const pages = [
+    { path: "/", priority: 1, date: now },
+    ...projects.map((p) => ({ path: `/projects/${p.slug}`, priority: p.live ? 0.9 : 0.7, date: now })),
+    { path: "/blog", priority: 0.5, date: now },
+    ...getAllPostMeta().map((p) => ({ path: `/blog/${p.slug}`, priority: 0.4, date: new Date(p.date) })),
   ];
-
-  const projectRoutes: MetadataRoute.Sitemap = projects.map((p) => ({
-    url: `${SITE_URL}/projects/${p.slug}`,
-    lastModified: now,
-    changeFrequency: "monthly",
-    priority: 0.9,
-  }));
-
-  const blogRoutes: MetadataRoute.Sitemap = getAllPostMeta().map((p) => ({
-    url: `${SITE_URL}/blog/${p.slug}`,
-    lastModified: new Date(p.date),
-    changeFrequency: "yearly",
-    priority: 0.7,
-  }));
-
-  return [...staticRoutes, ...projectRoutes, ...blogRoutes];
+  return pages.flatMap(({ path, priority, date }) =>
+    locales.map((locale) => ({
+      url: SITE_URL + localePath(locale, path),
+      lastModified: date,
+      priority,
+      alternates: { languages: { en: SITE_URL + localePath("en", path), ar: SITE_URL + localePath("ar", path) } },
+    })),
+  );
 }

@@ -5,9 +5,9 @@ excerpt: How I structured a two-sided maintenance marketplace in Flutter — Cle
 excerpt_ar: كيف هيكلت سوقاً ثنائي الأطراف للصيانة في Flutter — Clean Architecture وBloc وقاعدة كود واحدة تخدم نوعين مختلفين تماماً من المستخدمين.
 category: Architecture
 category_ar: هندسة
-readingTime: 8 min read
-readingTime_ar: قراءة 8 دقائق
-date: 2024-09-12
+readingTime: 1 min read
+readingTime_ar: قراءة دقيقة واحدة
+date: 2026-06-19
 ---
 
 ## Why two-sided is hard in one app
@@ -18,7 +18,7 @@ The domain — request, offer, accepted job, completion — is shared. Forking w
 
 ## Bloc per feature, role per route
 
-Each major flow (auth, request, offers, chat) has its own Bloc. Roles aren't part of state — they gate routes. That keeps Blocs reusable: the same `OffersBloc` works whether you're the customer reviewing offers or the technician posting them.
+Each major flow (auth, requests, offers, wallet) has its own Bloc. Roles aren't part of state — they gate routes. That keeps Blocs reusable: the same `OffersBloc` works whether you're the customer reviewing offers or the technician posting them.
 
 ## What I'd do differently
 

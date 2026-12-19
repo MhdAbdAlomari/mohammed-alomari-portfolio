@@ -1,74 +1,61 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Briefcase, MapPin } from "lucide-react";
-import { Section } from "./ui/Section";
-import { container, fadeUp, viewportOnce } from "./motion";
-import { experiences } from "./data";
+import Image from "next/image";
+import Link from "next/link";
+import { experiences } from "./experience-data";
 import { useLocale } from "./i18n/LocaleProvider";
+import { Section } from "./ui/Section";
 import { l } from "@/lib/i18n";
 
 export function Experience() {
-  const { t, locale } = useLocale();
+  const { t, locale, to } = useLocale();
   return (
-    <Section id="experience" eyebrow={t.experience.eyebrow} title={t.experience.title} subtitle={t.experience.subtitle}>
-      <motion.ol
-        variants={container(0.1)}
-        initial="hidden"
-        whileInView="show"
-        viewport={viewportOnce}
-        className="relative space-y-6"
-      >
-        <div
-          aria-hidden
-          className="absolute left-5 top-3 bottom-3 w-px bg-gradient-to-b from-accent/60 via-white/10 to-transparent sm:left-6"
-        />
-
-        {experiences.map((exp) => (
-          <motion.li key={l(exp.company, "en")} variants={fadeUp} className="relative">
-            <div className="flex gap-5 sm:gap-6">
-              <div className="relative z-10 mt-1.5 shrink-0">
-                <div className="grid size-10 place-items-center rounded-full border border-accent/40 bg-bg shadow-[0_0_0_4px_rgba(11,15,20,1)]">
-                  <span className="size-2 rounded-full bg-accent shadow-[0_0_12px_rgba(92,203,122,0.8)]" />
-                </div>
-              </div>
-
-              <div className="flex-1 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 transition-colors hover:border-white/10">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <div>
-                    <h3 className="text-lg font-semibold tracking-tight text-white">
-                      {l(exp.role, locale)}
-                    </h3>
-                    <div className="mt-1 inline-flex items-center gap-2 text-sm text-accent">
-                      <Briefcase size={14} />
-                      {l(exp.company, locale)}
-                    </div>
-                  </div>
-                  <div className="text-sm text-muted">
-                    <div>{l(exp.period, locale)}</div>
-                    <div className="mt-0.5 inline-flex items-center gap-1.5 text-muted-soft">
-                      <MapPin size={12} />
-                      {l(exp.location, locale)}
-                    </div>
-                  </div>
-                </div>
-
-                <ul className="mt-4 space-y-2.5">
-                  {exp.highlights.map((h, i) => (
-                    <li key={i} className="flex gap-3 text-sm leading-relaxed text-muted">
-                      <span
-                        aria-hidden
-                        className="mt-2 size-1.5 shrink-0 rounded-full bg-accent/70"
-                      />
-                      <span>{l(h, locale)}</span>
-                    </li>
+    <Section id="experience" title={t.experience.title} subtitle={t.experience.subtitle}>
+      <ol className="border-t border-white/10">
+        {experiences.map((job) => (
+          <li key={job.company.en} className="grid gap-x-12 gap-y-6 border-b border-white/10 py-9 lg:grid-cols-[19rem_1fr] lg:py-11">
+            <div>
+              {job.logos.length > 0 && (
+                <div className="mb-4 flex gap-2">
+                  {job.logos.map((src) => (
+                    <Image key={src} src={src} alt="" width={44} height={44} className="size-11 rounded-xl" />
                   ))}
-                </ul>
-              </div>
+                </div>
+              )}
+              <h3 className="text-xl font-semibold tracking-tight">{l(job.company, locale)}</h3>
+              <p className="mt-2 text-sm text-text">{l(job.period, locale)}</p>
+              {job.kind && <p className="mt-1 text-sm text-muted">{l(job.kind, locale)}</p>}
+              {job.location && <p className="mt-1 text-sm text-muted">{l(job.location, locale)}</p>}
             </div>
-          </motion.li>
+
+            <div className="flex flex-col gap-8">
+              {job.roles.map((role) => (
+                <div key={role.title.en + role.period.en}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <h4 className="font-display text-base font-semibold sm:text-lg">{l(role.title, locale)}</h4>
+                    {job.roles.length > 1 && <p className="text-sm text-muted-soft">{l(role.period, locale)}</p>}
+                  </div>
+                  <ul className="mt-3 flex max-w-2xl flex-col gap-2">
+                    {role.points.map((point) => (
+                      <li key={point.en} className="text-pretty leading-relaxed text-muted">
+                        {l(point, locale)}
+                      </li>
+                    ))}
+                  </ul>
+                  {role.project && (
+                    <Link
+                      href={to(`/projects/${role.project}`)}
+                      className="mt-3 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
+                    >
+                      {t.experience.seeProject}
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </li>
         ))}
-      </motion.ol>
+      </ol>
     </Section>
   );
 }

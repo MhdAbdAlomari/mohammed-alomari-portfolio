@@ -1,97 +1,49 @@
-﻿"use client";
+"use client";
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useLocale } from "./i18n/LocaleProvider";
 
 const STORAGE_KEY = "intro-seen";
+const SHOW_MS = 1300;
 
+/** A short opening, once per visit. */
 export function Intro() {
-  const [show, show_] = useState(false);
+  const [show, setShow] = useState(false);
   const { t } = useLocale();
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const seen = window.sessionStorage.getItem(STORAGE_KEY);
-    if (seen) return;
-    show_(true);
-    const timer = window.setTimeout(() => {
-      show_(false);
-      window.sessionStorage.setItem(STORAGE_KEY, "1");
-    }, 2600);
-    return () => window.clearTimeout(timer);
+    if (window.sessionStorage.getItem(STORAGE_KEY)) return;
+    window.sessionStorage.setItem(STORAGE_KEY, "1");
+    const open = window.requestAnimationFrame(() => setShow(true));
+    const close = window.setTimeout(() => setShow(false), SHOW_MS);
+    return () => {
+      window.cancelAnimationFrame(open);
+      window.clearTimeout(close);
+    };
   }, []);
-
-  function skip() {
-    show_(false);
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, "1");
-    } catch {}
-  }
 
   return (
     <AnimatePresence>
       {show && (
         <motion.div
-          key="intro"
-          initial={{ opacity: 1 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.7, ease: [0.65, 0, 0.35, 1] } }}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-bg"
-          aria-hidden
+          exit={{ opacity: 0, transition: { duration: 0.45 } }}
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-bg px-6 text-center"
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6 }}
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_50%,rgba(48,153,73,0.25),transparent_70%)]"
-          />
-
-          <div className="relative flex flex-col items-center gap-6">
-            <motion.div
-              initial={{ scale: 0.4, opacity: 0, rotate: -8 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="grid size-20 place-items-center rounded-2xl bg-gradient-to-br from-accent to-primary shadow-[0_20px_60px_-20px_rgba(92,203,122,0.7)]"
-            >
-              <span className="font-mono text-3xl font-bold text-bg">A</span>
-            </motion.div>
-
-            <div className="overflow-hidden">
-              <motion.h1
-                initial={{ y: 40, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.4, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="text-balance text-3xl font-semibold tracking-tight gradient-text sm:text-4xl"
-              >
-                Abdulrahman Alomari
-              </motion.h1>
-            </div>
-
-            <div className="overflow-hidden">
-              <motion.p
-                initial={{ y: 24, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.8, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                className="text-sm text-muted"
-              >
-                {t.intro.tagline}
-              </motion.p>
-            </div>
-
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.4, duration: 0.4 }}
-              className="mt-2 h-px w-32 origin-left bg-gradient-to-r from-accent/80 to-transparent"
-            />
-          </div>
-
+          <motion.p
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="font-display text-3xl font-semibold tracking-tight sm:text-5xl"
+          >
+            {t.hero.nameLine1} {t.hero.nameLine2}
+          </motion.p>
+          <p className="text-muted">{t.intro.tagline}</p>
           <button
             type="button"
-            onClick={skip}
-            className="absolute bottom-8 right-8 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-accent"
+            onClick={() => setShow(false)}
+            className="absolute bottom-8 end-8 min-h-11 rounded-full border border-white/20 px-5 text-sm text-muted hover:text-text"
           >
             {t.intro.skip}
           </button>

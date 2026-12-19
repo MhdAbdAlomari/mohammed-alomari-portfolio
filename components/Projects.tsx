@@ -1,203 +1,140 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowUpRight, Star } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { Section } from "./ui/Section";
-import { Tag } from "./ui/Tag";
-import { TiltCard } from "./ui/TiltCard";
-import { PhoneFrame } from "./ui/PhoneFrame";
-import { PhoneMockup } from "./ui/PhoneMockup";
-import { container, fadeUp, viewportOnce } from "./motion";
-import { projects } from "./data";
-import { clsx } from "./ui/clsx";
+import { useRef, ViewTransition, type CSSProperties } from "react";
+import { projects, type Project } from "./data";
 import { useLocale } from "./i18n/LocaleProvider";
-import { l, type Locale } from "@/lib/i18n";
+import { Figure } from "./ui/Figure";
+import { OrderFlow } from "./ui/OrderFlow";
+import { PhoneFrame } from "./ui/PhoneFrame";
+import { Section, SectionHeading } from "./ui/Section";
+import { StoreLinks } from "./ui/StoreLinks";
+import { buttonBase } from "./ui/Button";
+import { clsx } from "./ui/clsx";
+import { useAmbientLight } from "@/lib/ambient";
+import { l } from "@/lib/i18n";
+
+const live = projects.filter((p) => p.live);
+const internal = projects.filter((p) => !p.live && p.flow);
+const others = projects.filter((p) => !p.live && !p.flow);
+
+/** The project's own colour, rising from behind its phones. */
+const litBy = (project: Project, at = "78% 100%"): CSSProperties => ({
+  background: `radial-gradient(75% 110% at ${at}, color-mix(in oklab, ${project.glow} 46%, transparent), transparent 72%), var(--color-card)`,
+});
 
 export function Projects() {
-  const hero = projects.find((p) => p.hero);
-  const rest = projects.filter((p) => !p.hero);
   const { t } = useLocale();
-
   return (
-    <Section id="projects" eyebrow={t.projects.eyebrow} title={t.projects.title} subtitle={t.projects.subtitle}>
-      <motion.div
-        variants={container(0.08)}
-        initial="hidden"
-        whileInView="show"
-        viewport={viewportOnce}
-        className="grid gap-5"
-      >
-        {hero && <HeroProjectCard project={hero} />}
-        <div className="grid gap-5 md:grid-cols-2">
-          {rest.map((p) => (
-            <ProjectCard key={p.slug} project={p} />
-          ))}
-        </div>
-      </motion.div>
+    <Section id="projects" title={t.projects.title} subtitle={t.projects.subtitle}>
+      <div className="flex flex-col gap-6">
+        {live.map((project, i) => (
+          <LiveProject key={project.slug} project={project} flip={i % 2 === 1} />
+        ))}
+      </div>
+
+      <SectionHeading title={t.projects.moreTitle} subtitle={t.projects.moreSubtitle} className="mt-20 sm:mt-24" />
+      <div className="grid gap-5 md:grid-cols-2">
+        {internal.map((project) => (
+          <InternalProject key={project.slug} project={project} />
+        ))}
+      </div>
+      <div className="mt-5 grid gap-5 md:grid-cols-3">
+        {others.map((project) => (
+          <OtherProject key={project.slug} project={project} />
+        ))}
+      </div>
     </Section>
   );
 }
 
-function HeroProjectCard({ project }: { project: (typeof projects)[number] }) {
-  const Icon = project.icon;
-  const { t, locale } = useLocale();
+function LiveProject({ project, flip }: { project: Project; flip: boolean }) {
+  const { t, locale, to } = useLocale();
+  const ref = useRef<HTMLElement>(null);
+  useAmbientLight(ref, project.glow);
+  // The light sits behind the phones, and the phones change sides with the reading direction.
+  const phonesOnRight = flip === (locale === "ar");
   return (
-    <motion.div variants={fadeUp}>
-      <TiltCard intensity={4} className="group rounded-3xl">
-        <article className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-card">
-          <div
-            className={clsx(
-              "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-80",
-              project.accent,
-            )}
-          />
-          <div className="pointer-events-none absolute -right-32 -top-32 size-[28rem] rounded-full bg-accent/20 blur-[120px]" />
-
-          <div className="relative grid gap-8 p-6 sm:gap-10 sm:p-8 lg:grid-cols-[1.2fr_1fr] lg:gap-12 lg:p-10">
-            <div style={{ transform: "translateZ(30px)" }}>
-              <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-medium text-accent">
-                <Star size={12} className="fill-accent" /> {t.projects.featured} · {l(project.tagline, locale)}
-              </div>
-              <h3 className="mt-5 text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {l(project.title, locale)}
-              </h3>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-                {l(project.description, locale)}
-              </p>
-
-              <div className="mt-6 flex flex-wrap gap-1.5">
-                {project.stack.map((s) => (
-                  <Tag key={s}>{s}</Tag>
-                ))}
-              </div>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link
-                  href={`/projects/${project.slug}`}
-                  className="group/btn inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white shadow-[0_10px_40px_-10px_rgba(48,153,73,0.65)] transition-colors hover:bg-primary-strong"
-                >
-                  {t.projects.viewCaseStudy}
-                  <ArrowUpRight
-                    size={15}
-                    className="transition-transform group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5"
-                  />
-                </Link>
-                <span className="text-xs text-muted-soft">{l(project.year, locale)}</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-6" style={{ transform: "translateZ(50px)" }}>
-              {project.cover ? (
-                <PhoneFrame
-                  src={project.cover.src}
-                  alt={l(project.cover.alt, locale)}
-                  priority
-                  sizes="(min-width: 1024px) 240px, 50vw"
-                  className="rotate-[-2deg] transition-transform duration-700 group-hover:rotate-0"
-                />
-              ) : (
-                <PhoneMockup
-                  icon={Icon}
-                  title={l(project.title, locale)}
-                  tagline={l(project.tagline, locale)}
-                  className="rotate-[-2deg] transition-transform duration-700 group-hover:rotate-0"
-                />
-              )}
-              <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
-                {project.metrics?.map((m) => (
-                  <div key={l(m.label, "en" as Locale)} className="bg-bg/40 px-2 py-3 text-center sm:px-3 sm:py-4">
-                    <div className="text-lg font-semibold tracking-tight text-white sm:text-xl lg:text-2xl">
-                      {l(m.value, locale)}
-                    </div>
-                    <div className="mt-1 text-[9px] font-medium uppercase tracking-wider text-muted-soft sm:text-[10px]">
-                      {l(m.label, locale)}
-                    </div>
-                  </div>
-                ))}
-              </div>
+    <article ref={ref} className="overflow-hidden rounded-[2rem]" style={litBy(project, phonesOnRight ? "78% 100%" : "22% 100%")}>
+      <div className="grid items-stretch gap-x-6 lg:grid-cols-2">
+        <div className={clsx("flex flex-col items-start p-7 sm:p-10 lg:py-14", flip && "lg:order-2")}>
+          <div className="flex items-center gap-4">
+            <ViewTransition name={`icon-${project.slug}`} share="morph">
+              <Image src={project.logo!} alt="" width={56} height={56} className="size-14 rounded-2xl" />
+            </ViewTransition>
+            <div>
+              <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">{l(project.title, locale)}</h3>
+              <p className="mt-1 text-sm text-muted">{l(project.tagline, locale)}</p>
             </div>
           </div>
-        </article>
-      </TiltCard>
-    </motion.div>
+          <p className="mt-6 max-w-lg text-pretty leading-relaxed text-muted sm:text-lg sm:leading-relaxed">{l(project.description, locale)}</p>
+          <dl className="mt-8 grid w-full max-w-lg grid-cols-3 gap-4">
+            {project.metrics.map((m) => (
+              <Figure key={m.label.en} metric={m} locale={locale} />
+            ))}
+          </dl>
+          <div className="mt-9 flex flex-wrap items-center gap-2.5">
+            <Link href={to(`/projects/${project.slug}`)} className={clsx(buttonBase, "bg-text text-bg hover:bg-white")}>
+              {t.projects.viewCaseStudy}
+            </Link>
+            <StoreLinks project={project} />
+          </div>
+        </div>
+
+        <div className={clsx("relative h-[340px] sm:h-[420px] lg:h-auto lg:min-h-[520px]", flip && "lg:order-1")} aria-hidden>
+          <div className="rise absolute left-1/2 top-14 -translate-x-[6%] rotate-[7deg] lg:top-28" style={{ "--rise-from": "190px" } as CSSProperties}>
+            <PhoneFrame src={project.secondCover!.src} alt="" sizes="232px" className="w-[186px] sm:w-[232px]" />
+          </div>
+          <div className="rise absolute left-1/2 top-0 -translate-x-[84%] rotate-[-4deg] lg:top-12">
+            <ViewTransition name={`screen-${project.slug}`} share="morph">
+              <PhoneFrame src={project.cover!.src} alt="" sizes="256px" className="w-[204px] sm:w-[256px]" />
+            </ViewTransition>
+          </div>
+        </div>
+      </div>
+    </article>
   );
 }
 
-function ProjectCard({ project }: { project: (typeof projects)[number] }) {
-  const Icon = project.icon;
-  const { t, locale } = useLocale();
+const cardLink = "group flex h-full flex-col overflow-hidden rounded-3xl outline-offset-4";
+
+function InternalProject({ project }: { project: Project }) {
+  const { to } = useLocale();
   return (
-    <motion.div variants={fadeUp}>
-      <TiltCard intensity={6} className="group h-full rounded-2xl">
-        <Link
-          href={`/projects/${project.slug}`}
-          className="relative block h-full overflow-hidden rounded-2xl border border-white/[0.06] bg-card transition-colors hover:border-accent/30"
-        >
-          <div
-            className={clsx(
-              "pointer-events-none absolute inset-0 bg-gradient-to-br opacity-0 transition-opacity duration-500 group-hover:opacity-100",
-              project.accent,
-            )}
-          />
+    <Link href={to(`/projects/${project.slug}`)} className={cardLink} style={litBy(project, "50% 0%")}>
+      <div className="px-5 pb-2 pt-10 sm:px-7">
+        <OrderFlow project={project} />
+      </div>
+      <CardText project={project} />
+    </Link>
+  );
+}
 
-          <div
-            className="relative flex items-end justify-center overflow-hidden border-b border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent px-6 pt-10"
-            style={{ transform: "translateZ(40px)" }}
-          >
-            {project.cover ? (
-              <PhoneFrame
-                src={project.cover.src}
-                alt={l(project.cover.alt, locale)}
-                sizes="(min-width: 768px) 30vw, 60vw"
-                className="-mb-12 w-[160px] sm:w-[180px]"
-              />
-            ) : (
-              <PhoneMockup
-                icon={Icon}
-                title={l(project.title, locale)}
-                tagline={l(project.tagline, locale)}
-                className="-mb-12 scale-[0.85]"
-              />
-            )}
-          </div>
+function OtherProject({ project }: { project: Project }) {
+  const { locale, to } = useLocale();
+  return (
+    <Link href={to(`/projects/${project.slug}`)} className={cardLink} style={litBy(project, "50% 0%")}>
+      <div className="flex h-64 justify-center overflow-hidden pt-9">
+        <div className="h-fit transition-transform duration-500 ease-out group-hover:-translate-y-3">
+          <ViewTransition name={`screen-${project.slug}`} share="morph">
+            <PhoneFrame src={project.cover!.src} alt={l(project.cover!.alt, locale)} sizes="190px" className="w-[190px]" />
+          </ViewTransition>
+        </div>
+      </div>
+      <CardText project={project} />
+    </Link>
+  );
+}
 
-          <div className="relative p-6 pt-16" style={{ transform: "translateZ(20px)" }}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="grid size-11 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-accent">
-                <Icon size={18} />
-              </div>
-              <ArrowUpRight
-                size={18}
-                className="text-muted-soft transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
-              />
-            </div>
-
-            <div className="mt-5">
-              <div className="text-xs font-medium uppercase tracking-wider text-accent">
-                {l(project.tagline, locale)}
-              </div>
-              <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-white">
-                {l(project.title, locale)}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                {l(project.description, locale)}
-              </p>
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-1.5">
-              {project.stack.slice(0, 5).map((s) => (
-                <Tag key={s}>{s}</Tag>
-              ))}
-            </div>
-
-            <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-accent">
-              {t.projects.viewCaseStudyShort}
-              <ArrowUpRight size={12} />
-            </div>
-          </div>
-        </Link>
-      </TiltCard>
-    </motion.div>
+function CardText({ project }: { project: Project }) {
+  const { locale } = useLocale();
+  return (
+    <div className="relative flex flex-1 flex-col bg-card/85 p-6 sm:p-7">
+      <h3 className="text-xl font-semibold tracking-tight underline-offset-4 group-hover:underline">{l(project.title, locale)}</h3>
+      <p className="mt-1 text-sm text-muted-soft">{l(project.tagline, locale)}</p>
+      <p className="mt-4 text-pretty text-[0.95rem] leading-relaxed text-muted">{l(project.description, locale)}</p>
+      <p className="mt-auto pt-5 text-sm text-muted-soft">{l(project.year, locale)}</p>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore } from "react";
 
 type SoundName = "hover" | "click" | "toggle" | "success";
 
@@ -22,21 +22,38 @@ const presets: Record<SoundName, { freq: number; type: OscillatorType; dur: numb
   success: { freq: 880, type: "sine", dur: 0.18, gain: 0.04, sweep: 1320 },
 };
 
+// Sounds start muted and stay that way until the visitor turns them on.
+const listeners = new Set<() => void>();
+let mutedNow: boolean | null = null;
+
+function readMuted(): boolean {
+  if (mutedNow === null) {
+    try {
+      mutedNow = window.localStorage.getItem(STORAGE_KEY) !== "0";
+    } catch {
+      mutedNow = true;
+    }
+  }
+  return mutedNow;
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
 export function SoundProvider({ children }: { children: React.ReactNode }) {
-  const [muted, setMutedState] = useState<boolean>(true); // default muted — autoplay-friendly
+  const muted = useSyncExternalStore(subscribe, readMuted, () => true);
   const ctxRef = useRef<AudioContext | null>(null);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored !== null) setMutedState(stored === "1");
-  }, []);
-
   const setMuted = useCallback((v: boolean) => {
-    setMutedState(v);
+    mutedNow = v;
     try {
       window.localStorage.setItem(STORAGE_KEY, v ? "1" : "0");
     } catch {}
+    listeners.forEach((notify) => notify());
   }, []);
 
   const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);

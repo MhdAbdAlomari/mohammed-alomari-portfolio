@@ -1,35 +1,29 @@
 "use client";
 
 import { Languages } from "lucide-react";
-import { motion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { useUiSound } from "@/components/audio/SoundProvider";
-import { useLocale } from "./LocaleProvider";
 import { localeMeta } from "@/lib/i18n";
+import { otherLocalePath } from "@/lib/routes";
+import { useLocale } from "./LocaleProvider";
 
-export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
-  const { locale, toggleLocale } = useLocale();
+export function LanguageSwitcher() {
+  const { locale } = useLocale();
   const { play } = useUiSound();
+  const pathname = usePathname();
   const next = locale === "en" ? "ar" : "en";
 
   return (
-    <motion.button
-      type="button"
-      whileHover={{ y: -1 }}
-      whileTap={{ scale: 0.96 }}
-      onClick={() => {
-        play("toggle");
-        toggleLocale();
-      }}
-      aria-label={`Switch language to ${localeMeta[next].label}`}
-      title={localeMeta[next].label}
-      className={
-        compact
-          ? "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent/40 hover:text-accent"
-          : "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent/40 hover:text-accent"
-      }
+    // A plain link: the two languages have separate documents, so this is a full page load.
+    <a
+      href={otherLocalePath(locale, pathname)}
+      hrefLang={next}
+      lang={next}
+      onClick={() => play("toggle")}
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-accent"
     >
-      <Languages size={13} />
-      <span className="font-mono">{localeMeta[next].native}</span>
-    </motion.button>
+      <Languages size={15} aria-hidden />
+      {localeMeta[next].label}
+    </a>
   );
 }

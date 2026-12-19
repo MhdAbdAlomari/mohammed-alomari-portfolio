@@ -1,35 +1,33 @@
 @import "tailwindcss";
 
+/* Teal on deep ink, taken from the LinkedIn banner. Each live app adds its own light on top. */
 @theme {
-  --color-bg: #0B0F14;
-  --color-bg-elev: #0F151C;
-  --color-card: #131A22;
-  --color-card-hover: #182230;
-  --color-border: #1F2A37;
-  --color-border-strong: #2A3645;
-  --color-primary: #309949;
-  --color-primary-strong: #2A8A41;
-  --color-accent: #5CCB7A;
-  --color-accent-soft: #5CCB7A33;
-  --color-text: #FFFFFF;
-  --color-muted: #B8C0CC;
-  --color-muted-soft: #8A93A1;
+  --color-bg: #061013;
+  --color-bg-elev: #0A181C;
+  --color-card: #0C1B20;
+  --color-line: #1A3036;
+  --color-line-strong: #2A464D;
+  --color-primary: #0B7F7B;
+  --color-primary-strong: #096A67;
+  --color-accent: #45D9CD;
+  --color-text: #F3FAFA;
+  --color-muted: #B3C5C8;
+  --color-muted-soft: #8AA0A4;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-
-  --shadow-glow: 0 0 0 1px rgba(92, 203, 122, 0.18), 0 12px 40px -12px rgba(48, 153, 73, 0.45);
-  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 20px 60px -30px rgba(0, 0, 0, 0.8);
-
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-alexandria), var(--font-body), ui-sans-serif, sans-serif;
 }
 
-html,
-body {
+/* Arabic letters join, so any letter-spacing breaks the words apart. */
+:root[dir="rtl"] {
+  --tracking-tighter: 0;
+  --tracking-tight: 0;
+  --tracking-wide: 0;
+  --tracking-wider: 0;
+}
+
+/* Only the root has a background. One on the body too would cover the page light behind it. */
+html {
   background-color: var(--color-bg);
   color: var(--color-text);
 }
@@ -42,87 +40,79 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
   overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 ::selection {
   background: var(--color-accent);
-  color: #0B0F14;
+  color: var(--color-bg);
 }
 
-/* Custom utilities */
-@utility glass {
-  background: linear-gradient(180deg, rgba(19, 26, 34, 0.65) 0%, rgba(19, 26, 34, 0.4) 100%);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+/* The page light. Registered as a colour so it can fade from one app to the next. */
+@property --light {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0b7f7b;
 }
 
-@utility glass-strong {
-  background: linear-gradient(180deg, rgba(15, 21, 28, 0.85) 0%, rgba(15, 21, 28, 0.7) 100%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.ambient-light,
+.stage-light {
+  transition: --light 1s ease-out;
+}
+.ambient-light {
+  background: radial-gradient(100% 62% at 50% -8%, color-mix(in oklab, var(--light) 42%, transparent), transparent 72%);
+}
+.stage-light {
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--light) 52%, transparent), transparent);
 }
 
-@utility text-balance {
-  text-wrap: balance;
+/* Phones rise into their row as it scrolls into view. Where the browser can't, they simply stand there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+  }
 }
 
-@utility gradient-text {
-  background: linear-gradient(180deg, #FFFFFF 0%, #B8C0CC 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+@keyframes rise {
+  from { transform: translateY(var(--rise-from, 90px)); }
+  to { transform: none; }
 }
 
-@utility gradient-text-accent {
-  background: linear-gradient(135deg, #5CCB7A 0%, #309949 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* A project's screen and icon travel from its card to its page. */
+::view-transition-group(.morph) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@utility grid-bg {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
-}
-
-@keyframes float-slow {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(20px, -30px, 0) scale(1.05); }
-}
-
-@keyframes float-slower {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-30px, 20px, 0) scale(0.95); }
-}
-
-@keyframes pulse-soft {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 0.9; }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-.animate-float-slow { animation: float-slow 14s ease-in-out infinite; }
-.animate-float-slower { animation: float-slower 18s ease-in-out infinite; }
-.animate-pulse-soft { animation: pulse-soft 4s ease-in-out infinite; }
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #0B0F14; }
-::-webkit-scrollbar-thumb { background: #1F2A37; border-radius: 8px; border: 2px solid #0B0F14; }
-::-webkit-scrollbar-thumb:hover { background: #2A3645; }
-
-/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-bg); }
+::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 8px; border: 2px solid var(--color-bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--color-line-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

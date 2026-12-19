@@ -9,6 +9,10 @@ import { useLocale } from "@/components/i18n/LocaleProvider";
 import { l } from "@/lib/i18n";
 import { PhoneFrame } from "./PhoneFrame";
 import { Lightbox } from "./Lightbox";
+import { clsx } from "./clsx";
+
+/** Columns on wide screens, chosen so the last row is never a single phone. */
+const columns: Record<number, string> = { 3: "lg:grid-cols-3", 5: "sm:grid-cols-3 lg:grid-cols-5", 6: "sm:grid-cols-3", 7: "sm:grid-cols-3 lg:grid-cols-4" };
 
 export function ScreenshotGallery({ screenshots }: { screenshots: Screenshot[] }) {
   const [index, setIndex] = useState<number | null>(null);
@@ -24,7 +28,7 @@ export function ScreenshotGallery({ screenshots }: { screenshots: Screenshot[] }
         initial="hidden"
         whileInView="show"
         viewport={viewportOnce}
-        className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"
+        className={clsx("grid grid-cols-2 gap-x-5 gap-y-10", columns[screenshots.length] ?? "lg:grid-cols-4")}
       >
         {screenshots.map((s, i) => {
           const title = l(s.title, locale);
@@ -41,14 +45,12 @@ export function ScreenshotGallery({ screenshots }: { screenshots: Screenshot[] }
               }}
               onMouseEnter={() => play("hover")}
               aria-label={title}
-              className="group flex flex-col items-center text-center focus:outline-none"
+              className="flex flex-col items-center rounded-3xl text-center"
             >
-              <div className="transition-transform duration-500 group-hover:rotate-0 [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.03]">
-                <PhoneFrame src={s.src} alt={l(s.alt, locale)} />
-              </div>
+              <PhoneFrame src={s.src} alt={l(s.alt, locale)} sizes="210px" className="w-full max-w-[210px]" />
               <div className="mt-4">
-                <div className="text-sm font-medium text-white">{title}</div>
-                <div className="mt-1 text-xs text-muted-soft">{l(s.caption, locale)}</div>
+                <div className="font-medium">{title}</div>
+                <div className="mt-1 text-sm text-muted">{l(s.caption, locale)}</div>
               </div>
             </motion.button>
           );

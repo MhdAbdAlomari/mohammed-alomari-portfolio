@@ -1,35 +1,11 @@
-﻿import type { LucideIcon } from "lucide-react";
-import {
-  Smartphone,
-  Wrench,
-  UtensilsCrossed,
-  Stethoscope,
-  Building2,
-  HardHat,
-  Database,
-  Cloud,
-  Code2,
-  GitBranch,
-  Layers,
-  Boxes,
-  Workflow,
-  Sparkles,
-  CreditCard,
-  Bell,
-} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Building2, HardHat, Smartphone, Stethoscope, UtensilsCrossed, Wrench } from "lucide-react";
 import type { Localized } from "@/lib/i18n";
 
 type LS = Localized<string>;
 
-export type Screenshot = {
-  src: string;
-  alt: LS;
-  title: LS;
-  caption: LS;
-};
-
-export type Metric = { label: LS; value: LS };
-
+export type Screenshot = { src: string; alt: LS; title: LS; caption: LS };
+export type Metric = { label: LS; value: string };
 export type Block = { title: LS; body: LS };
 
 export type CaseStudy = {
@@ -43,1164 +19,590 @@ export type CaseStudy = {
   screenshots: Screenshot[];
 };
 
+export type ProjectLink = { kind: "play" | "ios" | "video" | "github"; href: string };
+
 export type Project = {
   slug: string;
   title: LS;
   tagline: LS;
   description: LS;
   stack: string[];
-  metrics?: Metric[];
+  metrics: Metric[];
   icon: LucideIcon;
-  hero?: boolean;
-  accent: string;
+  /** Store icon, when the app has one. */
+  logo?: string;
+  /** The app's own colour. It lights the hero stage and the project row. */
+  glow: string;
+  /** On both stores: shown as a full-width row and on the hero stage. */
+  live?: boolean;
   year: LS;
   role: LS;
   cover?: Screenshot;
-  keywords?: string[];
+  secondCover?: Screenshot;
+  /** Order stages, shown for internal apps whose screens are not public. */
+  flow?: LS[];
+  keywords: string[];
+  links: ProjectLink[];
   caseStudy: CaseStudy;
-  demoUrl?: { href: string; label: LS };
 };
 
-// ────────────────────────────────────────────────────────────────────────
-// Common helpers — keep literals short
-// ────────────────────────────────────────────────────────────────────────
+const t = (en: string, ar: string): LS => ({ en, ar });
+const block = (title: LS, body: LS): Block => ({ title, body });
+const metric = (value: string, label: LS): Metric => ({ value, label });
+const shot = (src: string, title: LS, caption: LS, app: string): Screenshot => ({
+  src: `/images/projects/${src}`,
+  title,
+  caption,
+  alt: t(`${app}: ${title.en}`, `${app}: ${title.ar}`),
+});
 
-const ASHAFAQ_METRICS_ACTIVE = { en: "Active users", ar: "مستخدمون نشطون" };
-const ASHAFAQ_METRICS_ORDERS = { en: "Completed operations", ar: "عمليات مُنجزة" };
-const APPS_SHIPPED = { en: "Apps shipped", ar: "تطبيقات مُنجزة" };
-const VAL_EN_AR = (en: string, ar: string): LS => ({ en, ar });
+// ── Figures ────────────────────────────────────────────────────────────
+// One place per number, so the hero, the projects and the share card never disagree.
+// Ashafaq: the LinkedIn profile, December 2026.
+// Fasih and Öğrenci: the two platforms together, never one of them alone.
+// Tests: counted in the code of each app, December 2026.
+export const FIGURES = {
+  ashafaqUsers: "19,000+",
+  ashafaqOperations: "20,000+",
+  ashafaqBranches: "11",
+  ashafaqTests: "900+",
+  educationUsers: "~25,000",
+  fasihDownloads: "10K+",
+  fasihTests: "1,400+",
+  ogrenciTests: "1,700+",
+  productionApps: "5",
+} as const;
 
-// ────────────────────────────────────────────────────────────────────────
-const projectsRaw: Project[] = [
-  // ────────────────────────────────────────────────────────────────────────
-  // 1. ASHAFAQ — featured production product
-  // ────────────────────────────────────────────────────────────────────────
+export const heroStats: Metric[] = [
+  metric(FIGURES.ashafaqUsers, t("active users on Ashafaq", "مستخدم نشط في الشفق")),
+  metric(FIGURES.ashafaqOperations, t("completed operations on Ashafaq", "عملية منجزة في الشفق")),
+  metric(FIGURES.educationUsers, t("users on Fasih and Öğrenci together", "مستخدم في فصيح وÖğrenci معاً")),
+  metric(FIGURES.productionApps, t("apps in production", "تطبيقات في الإنتاج")),
+];
+
+// ── Screens ────────────────────────────────────────────────────────────
+const ashafaq = {
+  home: shot("ashafaq/2026-home.webp", t("Home", "الرئيسية"), t("Choose a mobile wash or a branch visit.", "اختيار بين غسيل متنقل أو زيارة فرع."), "Ashafaq"),
+  address: shot("ashafaq/2026-address.webp", t("Booking", "الحجز"), t("The five-step booking, at the address step.", "الحجز بخمس خطوات، عند خطوة العنوان."), "Ashafaq"),
+  branches: shot("ashafaq/2026-branches.webp", t("Branches", "الفروع"), t("Picking one of the Riyadh branches.", "اختيار أحد فروع الرياض."), "Ashafaq"),
+  subscriptions: shot("ashafaq/2026-subscriptions.webp", t("Subscriptions", "الاشتراكات"), t("Each package shows the washes left in it.", "كل باقة تعرض عدد الغسلات المتبقية."), "Ashafaq"),
+  wallet: shot("ashafaq/2026-wallet.webp", t("Wallet", "المحفظة"), t("Balance, gifts and refunds in one place.", "الرصيد والهدايا والمبالغ المستردة في مكان واحد."), "Ashafaq"),
+};
+const fasih = {
+  home: shot("fasih/home.webp", t("Home", "الرئيسية"), t("Today's classes and the next one to join.", "حصص اليوم والحصة القادمة."), "Fasih"),
+  schedule: shot("fasih/schedule.webp", t("Schedule", "الجدول"), t("The week, day by day.", "الأسبوع يوماً بيوم."), "Fasih"),
+  privateLessons: shot("fasih/private-lessons.webp", t("Private lessons", "الدروس الخاصة"), t("Requests with their price in points and their status.", "الطلبات مع سعرها بالنقاط وحالتها."), "Fasih"),
+  subscriptions: shot("fasih/subscriptions.webp", t("Subscriptions", "الاشتراكات"), t("Active courses and how long they last.", "الدورات النشطة ومدة كل منها."), "Fasih"),
+};
+const ogrenci = {
+  recorded: shot("ogrenci/recorded-lessons.webp", t("Recorded lessons", "الدروس المسجلة"), t("Pick up a recording where you stopped.", "متابعة التسجيل من حيث توقفت."), "Öğrenci"),
+  progress: shot("ogrenci/progress.webp", t("Progress", "التقدّم"), t("Attendance and lessons still to finish.", "نسبة الحضور والدروس التي لم تكتمل."), "Öğrenci"),
+  recordings: shot("ogrenci/recordings.webp", t("Course recordings", "تسجيلات الدورة"), t("Recordings grouped by course and subject.", "التسجيلات مرتبة حسب الدورة والمادة."), "Öğrenci"),
+  privateLessons: shot("ogrenci/private-lessons.webp", t("Private lessons", "الدروس الخاصة"), t("A booking waiting for the teacher to accept.", "حجز ينتظر موافقة المعلم."), "Öğrenci"),
+};
+const shamfix = {
+  splash: shot("shamfix/ShamFix_splash.jpg", t("Splash", "شاشة البداية"), t("App launch screen.", "شاشة فتح التطبيق."), "ShamFix"),
+  home: shot("shamfix/ShamFix_home.jpg", t("Customer home", "رئيسية العميل"), t("Services and current requests.", "الخدمات والطلبات الحالية."), "ShamFix"),
+  map: shot("shamfix/ShamFix_map.jpg", t("Service address", "عنوان الخدمة"), t("Choosing the address on the map.", "اختيار العنوان على الخريطة."), "ShamFix"),
+  addons: shot("shamfix/ShamFix_user_accept_addons.jpg", t("Extra costs", "تكاليف إضافية"), t("The customer approves extra work before paying.", "يوافق العميل على العمل الإضافي قبل الدفع."), "ShamFix"),
+  pay: shot("shamfix/ShamFix_pay_dept.jpg", t("Settling a balance", "تسوية الرصيد"), t("Paying an outstanding balance.", "دفع المبلغ المستحق."), "ShamFix"),
+  providerHome: shot("shamfix/ShamFix_provider_home.jpg", t("Technician home", "رئيسية الفني"), t("New and active jobs.", "الطلبات الجديدة والجارية."), "ShamFix"),
+  ledger: shot("shamfix/ShamFix_provider_debt.jpg", t("Technician wallet", "محفظة الفني"), t("Earnings and commission owed.", "الأرباح والعمولة المستحقة."), "ShamFix"),
+};
+const wassi = {
+  home: shot("food-delivery/wassi_home1.png", t("Home", "الرئيسية"), t("Restaurants and meals.", "المطاعم والوجبات."), "Wassi"),
+  restaurant: shot("food-delivery/wassi_restaurant_home_page1.png", t("Restaurant", "المطعم"), t("Menu and restaurant details.", "قائمة المطعم وتفاصيله."), "Wassi"),
+  meal: shot("food-delivery/wassi_addons_to_meal1.png", t("Meal options", "خيارات الوجبة"), t("Extras added to a meal.", "إضافات على الوجبة."), "Wassi"),
+  orders: shot("food-delivery/wassi_restaurant_orders1.png", t("Orders", "الطلبات"), t("Orders and their status.", "الطلبات وحالتها."), "Wassi"),
+  complete: shot("food-delivery/wassi_complete_order1.png", t("Checkout", "إتمام الطلب"), t("The last step before the order is sent.", "الخطوة الأخيرة قبل إرسال الطلب."), "Wassi"),
+};
+const shifa = {
+  splash: shot("Shifa_image/Splash.jpg", t("Splash", "شاشة البداية"), t("App launch screen.", "شاشة فتح التطبيق."), "Shifa"),
+  admin: shot("Shifa_image/management.jpg", t("Admin", "الإدارة"), t("Rooms, staff, patients and operation types.", "الغرف والطاقم والمرضى وأنواع العمليات."), "Shifa"),
+  schedule: shot("Shifa_image/Doctor_appointment_operations.jpg", t("Schedule", "الجدول"), t("The day's operations with the status of each case.", "عمليات اليوم مع حالة كل منها."), "Shifa"),
+  details: shot("Shifa_image/Doctor_appointment_operations_Details.jpg", t("Operation details", "تفاصيل العملية"), t("Procedure, room, planned and actual times.", "الإجراء والغرفة والوقت المخطط والفعلي."), "Shifa"),
+  add: shot("Shifa_image/add_new_operation.jpg", t("New operation", "عملية جديدة"), t("Patient, surgeon and operation type.", "المريض والجرّاح ونوع العملية."), "Shifa"),
+  delays: shot("Shifa_image/delays_operation_screen.jpg", t("Delays", "التأخيرات"), t("Room changes suggested after a delay.", "اقتراحات تبديل الغرف بعد التأخير."), "Shifa"),
+};
+
+// ── Labels used more than once ─────────────────────────────────────────
+const users = t("Active users", "مستخدم نشط");
+const operations = t("Completed operations", "عملية منجزة");
+const branches = t("Branches in Riyadh", "فرعاً في الرياض");
+const tests = t("Automated tests", "اختبار آلي");
+const languages = t("Languages", "لغات");
+const twoLanguages = t("Languages", "لغتان");
+const orderStages = t("Order stages", "مراحل للطلب");
+const requestStatuses = t("Request statuses", "حالات للطلب");
+const monthsOfWork = t("Months of work", "أشهر من العمل");
+const oneCodebase = t("Codebase for iOS and Android", "مشروع واحد لـ iOS وأندرويد");
+const educationUsers = t("Users, Fasih and Öğrenci together", "مستخدم في فصيح وÖğrenci معاً");
+const playDownloads = t("Google Play downloads", "تنزيل على Google Play");
+const flutterDeveloper = t("Flutter Developer", "مطوّر Flutter");
+
+/** In display order: live apps first, then the rest. */
+export const projects: Project[] = [
+  // ── Fasih ────────────────────────────────────────────────────────────
   {
-    slug: "ashafaq-car-wash",
-    title: VAL_EN_AR("Ashafaq Car Wash", "تطبيق الشفق لغسيل السيارات"),
-    tagline: VAL_EN_AR("Live production · Saudi Arabia", "في الإنتاج · المملكة العربية السعودية"),
-    description: VAL_EN_AR(
-      "On-demand car wash platform live on Google Play and the App Store across Saudi Arabia. Two Flutter apps — Client and Worker — backed by a shared real-time platform that powers booking, payments, and field operations for 15,000+ active users.",
-      "منصة غسيل سيارات حسب الطلب، متاحة على Google Play وApp Store في المملكة العربية السعودية. تطبيقا Flutter — العميل والعامل — مدعومان بمنصة مشتركة في الوقت الفعلي تشغّل الحجز والدفع والعمليات الميدانية لأكثر من 15,000 مستخدم نشط.",
+    slug: "fasih",
+    title: t("Fasih", "فصيح"),
+    tagline: t("Education platform, Turkey", "منصة تعليمية في تركيا"),
+    description: t(
+      "Live classes, recordings, private lessons and exam preparation for school students. I moved the native app to Flutter and shipped it as an update to the app people already had.",
+      "حصص مباشرة وتسجيلات ودروس خاصة وتحضير للامتحانات لطلاب المدارس. نقلتُ التطبيق من Native إلى Flutter، ووصل إلى المستخدمين كتحديث عادي للتطبيق الموجود عندهم.",
     ),
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "Clean Architecture",
-      "Firebase",
-      "Firestore",
-      "FCM",
-      "MyFatoorah",
-      "REST APIs",
-      "GoRouter",
-      "GetIt",
-      "Hive",
-    ],
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "Clean Architecture", "GetIt", "Dio", "Freezed", "Zoom Meeting SDK", "FCM", "Crashlytics", "Codemagic"],
     metrics: [
-      { label: ASHAFAQ_METRICS_ACTIVE, value: VAL_EN_AR("15,000+", "+15,000") },
-      { label: ASHAFAQ_METRICS_ORDERS, value: VAL_EN_AR("14,000+", "+14,000") },
-      { label: APPS_SHIPPED, value: VAL_EN_AR("2", "2") },
+      metric(FIGURES.fasihDownloads, playDownloads),
+      metric(FIGURES.fasihTests, tests),
+      metric("3", t("Roles: student, teacher, parent", "أدوار: طالب ومعلم وولي أمر")),
     ],
     icon: Smartphone,
-    hero: true,
-    accent: "from-accent/30 to-primary/10",
-    year: VAL_EN_AR("2025 — Present", "2025 — حتى الآن"),
-    role: VAL_EN_AR("Flutter Engineer · Owner of the mobile stack", "مهندس Flutter · مسؤول كامل البنية الموبايل"),
-    cover: {
-      src: "/images/projects/ashafaq/ashafaq_home.jpg",
-      alt: VAL_EN_AR("Ashafaq Car Wash home screen showing services and active booking", "الشاشة الرئيسية لتطبيق الشفق تُظهر الخدمات والحجز النشط"),
-      title: VAL_EN_AR("Home", "الرئيسية"),
-      caption: VAL_EN_AR("Home screen surfacing services and the active booking.", "الشاشة الرئيسية تعرض الخدمات والحجز النشط."),
-    },
-    keywords: [
-      "Flutter production app",
-      "Saudi Arabia mobile app",
-      "Bloc Clean Architecture",
-      "MyFatoorah Flutter integration",
-      "Firebase FCM real-time",
-      "Ashafaq Car Wash",
+    logo: "/images/apps/fasih.webp",
+    glow: "#12B88F",
+    live: true,
+    year: t("Sep 2026 – Present", "أيلول 2026 – حتى الآن"),
+    role: flutterDeveloper,
+    cover: fasih.home,
+    secondCover: fasih.schedule,
+    keywords: ["Fasih app", "native to Flutter migration", "Zoom Meeting SDK Flutter", "education app Flutter", "BLoC Clean Architecture"],
+    links: [
+      { kind: "play", href: "https://play.google.com/store/apps/details?id=com.app.fasihschool" },
+      { kind: "ios", href: "https://apps.apple.com/us/app/id1570617987" },
     ],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "Ashafaq is the on-demand car wash service operated by Al Shafaq Company in Saudi Arabia. I own the mobile stack — two Flutter apps that together serve customers and field workers on a single real-time platform. The product is live on the App Store and Google Play and has completed over 14,000 wash operations for more than 15,000 active users.",
-        "الشفق هي خدمة غسيل السيارات حسب الطلب التي تشغّلها شركة الشفق في المملكة العربية السعودية. أنا مسؤول عن البنية الموبايل بالكامل — تطبيقان بـ Flutter يخدمان العملاء والعمال الميدانيين عبر منصة واحدة في الوقت الفعلي. المنتج متاح على App Store وGoogle Play وقد أنجز أكثر من 14,000 عملية غسيل لأكثر من 15,000 مستخدم نشط.",
+      overview: t(
+        "Fasih is an education platform based in Turkey. Students join live classes, watch recordings, book private lessons and prepare for exams such as YKS and LGS. The store app was native and dated from 2021. It now runs on one Flutter codebase for Android and iOS, with separate screens for students, teachers and parents.",
+        "فصيح منصة تعليمية مقرّها تركيا. يحضر الطلاب فيها حصصاً مباشرة، ويشاهدون التسجيلات، ويحجزون دروساً خاصة، ويتحضّرون لامتحانات مثل YKS وLGS. كان تطبيق المتجر Native منذ 2021، وصار اليوم مشروع Flutter واحداً لأندرويد وiOS، بواجهات منفصلة للطالب والمعلم وولي الأمر.",
       ),
-      problem: VAL_EN_AR(
-        "Al Shafaq needed to scale a growing manual car wash operation into a digital product across the Saudi market. The previous workflow relied on phone calls and spreadsheets: customers had no way to book online, and workers received jobs by phone with no shared state. The operation could not grow without a platform.",
-        "احتاجت شركة الشفق إلى توسيع عملية غسيل سيارات يدوية متنامية لتصبح منتجاً رقمياً في السوق السعودي. كان سير العمل السابق يعتمد على المكالمات الهاتفية وجداول البيانات: لم يكن للعملاء وسيلة للحجز عبر الإنترنت، وكان العمال يتلقّون الطلبات هاتفياً دون حالة مشتركة. لم يكن من الممكن للعملية أن تنمو دون منصة.",
+      problem: t(
+        "The new app had to arrive as a normal update on phones that already had the old one, while classes were running. Nobody should lose their session or miss a lesson because of a rewrite. Live classes were the hard part: the Zoom Meeting SDK is native code, and the app around it is not.",
+        "كان على التطبيق الجديد أن يصل كتحديث عادي إلى أجهزة عليها التطبيق القديم، والحصص مستمرة. لا يجوز أن يفقد أحد جلسته أو تفوته حصة بسبب إعادة الكتابة. والجزء الأصعب كان الحصص المباشرة: Zoom Meeting SDK مكتوب بكود Native، والتطبيق من حوله ليس كذلك.",
       ),
-      solution: VAL_EN_AR(
-        "I designed and shipped a two-app ecosystem on a single Flutter stack, backed by a shared Firebase + REST backend. Customers book and pay in under a minute through the Client app. Workers receive push-assigned jobs and complete them on a focused single-screen flow that requires a live connection. State changes propagate to every role in real time.",
-        "صمّمت وأطلقت منظومة من تطبيقين على بنية Flutter موحّدة، مدعومة بخلفية مشتركة من Firebase وREST. يحجز العملاء ويدفعون في أقل من دقيقة عبر تطبيق العميل. يتلقّى العمال طلباتهم عبر إشعارات الدفع ويُكملونها على شاشة واحدة مركّزة تتطلّب اتصالاً حيّاً. تنتشر تغييرات الحالة لكل دور في الوقت الفعلي.",
+      solution: t(
+        "I rebuilt the app feature by feature on Clean Architecture with Cubit and GetIt. On Android, the first launch after the update picks up the session the native app had stored, so signed-in students stay signed in. Live classes run inside the app through a Zoom bridge on each platform.",
+        "أعدتُ بناء التطبيق ميزةً ميزة على Clean Architecture مع Cubit وGetIt. على أندرويد، يقرأ التشغيل الأول بعد التحديث الجلسة التي خزّنها التطبيق القديم، فيبقى الطالب مسجّلاً دخوله. وتعمل الحصص المباشرة داخل التطبيق عبر جسر Zoom على كل منصة.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("Booking & wallet", "الحجز والمحفظة"),
-          body: VAL_EN_AR(
-            "Service catalog, slot picker, add-ons, and a wallet with top-ups and MyFatoorah-backed checkout — booking-to-payment completes in under 60 seconds.",
-            "فهرس خدمات، اختيار الوقت، إضافات، ومحفظة مع شحن رصيد وإتمام الدفع عبر ماي فاتورة — يتم الحجز والدفع في أقل من 60 ثانية.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Real-time order lifecycle", "دورة حياة الطلب في الوقت الفعلي"),
-          body: VAL_EN_AR(
-            "Orders move through booking → assignment → in-progress → completion. Firestore broadcasts state between client and worker apps with no manual refresh.",
-            "تنتقل الطلبات من الحجز ← الإسناد ← قيد التنفيذ ← الإكمال. يبثّ Firestore الحالة بين تطبيقَي العميل والعامل دون أي تحديث يدوي.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Multi-role apps", "تطبيقات متعددة الأدوار"),
-          body: VAL_EN_AR(
-            "Two apps share one backend. The Worker app is push-driven and always online, delivering jobs and state updates in real time.",
-            "تطبيقان يتشاركان خلفية واحدة. تطبيق العامل يعتمد على الإشعارات ويكون متصلاً دائماً لتسليم الطلبات وتحديثات الحالة في الوقت الفعلي.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Push notifications via FCM", "إشعارات الدفع عبر FCM"),
-          body: VAL_EN_AR(
-            "Transactional FCM payloads for booking confirmation, worker assignment, and completion receipts.",
-            "حمولات FCM للتأكيد على الحجز، وإسناد العمال، وإيصالات الإكمال.",
-          ),
-        },
+        block(t("Live classes inside the app", "حصص مباشرة داخل التطبيق"), t("A student joins from the schedule, and the Zoom meeting opens in the app itself.", "ينضم الطالب من الجدول، ويُفتح اجتماع Zoom داخل التطبيق نفسه.")),
+        block(t("Recordings and private lessons", "التسجيلات والدروس الخاصة"), t("Recorded lessons for revision, and private lessons booked with points by subject, teacher and time.", "دروس مسجلة للمراجعة، ودروس خاصة تُحجز بالنقاط حسب المادة والمعلم والوقت.")),
+        block(t("Three roles", "ثلاثة أدوار"), t("Students, teachers and parents sign in to the same app, and each gets their own screens.", "الطالب والمعلم وولي الأمر يدخلون من التطبيق نفسه، ولكل منهم شاشاته.")),
+        block(t("Three languages", "ثلاث لغات"), t("Arabic, Turkish and English, with right-to-left layout for Arabic.", "العربية والتركية والإنجليزية، مع اتجاه من اليمين إلى اليسار للعربية.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Clean Architecture across two apps", "Clean Architecture عبر تطبيقين"),
-          body: VAL_EN_AR(
-            "Strict domain / data / presentation split with a shared domain layer. Business rules stay consistent across both apps even as features ship independently.",
-            "فصل صارم بين طبقات الـ domain والـ data والعرض مع طبقة domain مشتركة. تبقى قواعد العمل ثابتة عبر التطبيقَين حتى مع إطلاق الميزات بشكل مستقل.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Bloc state machines", "آلات حالة Bloc"),
-          body: VAL_EN_AR(
-            "Every screen-level flow is modeled as an explicit state machine. Predictable transitions made payment, booking, and order-state edge cases tractable to debug and test.",
-            "كل تدفق على مستوى الشاشة مُنمذَج كآلة حالة صريحة. التحوّلات المتوقّعة جعلت حالات الحدّ في الدفع والحجز والطلبات قابلة للتصحيح والاختبار.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Firebase + REST hybrid", "هجين Firebase + REST"),
-          body: VAL_EN_AR(
-            "Firestore for realtime state (queue, orders, worker location). REST for business operations (pricing, schedules, reports). Cleanly separated through repository interfaces.",
-            "Firestore للحالة الفعلية (الطابور، الطلبات، موقع العامل). وREST لعمليات الأعمال (التسعير، الجداول، التقارير). مفصولان بنظافة عبر واجهات الـ repository.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("DI with GetIt and routing with GoRouter", "حقن التبعيات بـ GetIt والتوجيه بـ GoRouter"),
-          body: VAL_EN_AR(
-            "GetIt as the composition root; GoRouter for deep-linkable, role-gated navigation that ties into FCM payload deep links.",
-            "GetIt كجذر التركيب؛ وGoRouter للتنقّل القابل للربط العميق والمحصور بالأدوار، والمتّصل بروابط الـ FCM العميقة.",
-          ),
-        },
+        block(t("A thin native side", "طبقة Native خفيفة"), t("Native code only starts the Zoom meeting and reports what the SDK says. The signature request, the retries and the screen states stay in Dart, where they can be tested.", "كود Native يبدأ اجتماع Zoom فقط وينقل ما يقوله الـ SDK. أما طلب التوقيع وإعادة المحاولة وحالات الشاشة فتبقى في Dart حيث يمكن اختبارها.")),
+        block(t("One Cubit per flow", "Cubit لكل مسار"), t("Every feature is split into data, domain and presentation, and each flow has its own Cubit with explicit states.", "كل ميزة مقسّمة إلى data وdomain وpresentation، ولكل مسار Cubit خاص بحالات واضحة.")),
+        block(t("Network rules in one place", "قواعد الشبكة في مكان واحد"), t("Dio interceptors handle headers, errors and expired sessions, so no feature repeats that code.", "تتولى Dio interceptors الترويسات والأخطاء والجلسات المنتهية، فلا تكررها أي ميزة.")),
+        block(t("Tests and crash reports", "اختبارات وتقارير أعطال"), t("The app has 1,400+ unit and widget tests, and Crashlytics reports what happens on real devices.", "في التطبيق أكثر من 1,400 اختبار وحدة وواجهة، وCrashlytics يبلّغ عمّا يحدث على الأجهزة الحقيقية.")),
       ],
       results: [
-        { label: ASHAFAQ_METRICS_ACTIVE, value: VAL_EN_AR("15,000+", "+15,000") },
-        { label: VAL_EN_AR("Operations completed", "عمليات مُنجزة"), value: VAL_EN_AR("14,000+", "+14,000") },
-        { label: VAL_EN_AR("Production apps", "تطبيقات إنتاجية"), value: VAL_EN_AR("2", "2") },
-        { label: VAL_EN_AR("Crash-free sessions", "جلسات بلا أعطال"), value: VAL_EN_AR("99.6%", "%99.6") },
+        metric(FIGURES.educationUsers, educationUsers),
+        metric(FIGURES.fasihDownloads, playDownloads),
+        metric(FIGURES.fasihTests, tests),
+        metric("3", languages),
       ],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Explicit state machines paid back the upfront cost the first time we had to debug a payment edge case in production.",
-          "آلات الحالة الصريحة أعادت لنا كلفتها المبدئية أوّل مرّة احتجنا فيها إلى تصحيح حالة حدّ للدفع في الإنتاج.",
-        ),
-        VAL_EN_AR(
-          "Shipping three apps on a shared backend is only sustainable with a strict repository boundary — otherwise feature work in one app silently breaks another.",
-          "إطلاق ثلاثة تطبيقات على خلفية مشتركة لا يكون مستداماً إلا بحدود صارمة على مستوى الـ repository — وإلّا فإن العمل على ميزة في تطبيق يُعطّل آخر بصمت.",
-        ),
-        VAL_EN_AR(
-          "FCM deep links are a UX multiplier for field workers: every second saved navigating to the right screen compounds across hundreds of jobs.",
-          "روابط FCM العميقة مُضاعِف لتجربة استخدام العمال الميدانيين: كل ثانية يتم توفيرها للوصول إلى الشاشة الصحيحة تتراكم عبر مئات الطلبات.",
-        ),
+        t("A rewrite that ships as an update is judged by what people don't notice: same account, same language, same classes.", "إعادة الكتابة التي تصل كتحديث تُقاس بما لا يلاحظه المستخدم: الحساب نفسه واللغة نفسها والحصص نفسها."),
+        t("Keep the native side of a bridge small. Every decision left in Dart is one you can test.", "اجعل الجزء الـ Native من الجسر صغيراً. كل قرار يبقى في Dart هو قرار تستطيع اختباره."),
       ],
-      screenshots: [
-        {
-          src: "/images/projects/ashafaq/ashafaq_home.jpg",
-          alt: VAL_EN_AR("Ashafaq home screen with services and active booking", "الشاشة الرئيسية للشفق مع الخدمات والحجز النشط"),
-          title: VAL_EN_AR("Home", "الرئيسية"),
-          caption: VAL_EN_AR("Home surfaces nearby services and the active booking at a glance.", "الشاشة الرئيسية تُظهر الخدمات القريبة والحجز النشط بنظرة واحدة."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_create_order.jpg",
-          alt: VAL_EN_AR("Ashafaq create order flow", "تدفق إنشاء الطلب في الشفق"),
-          title: VAL_EN_AR("Create order", "إنشاء طلب"),
-          caption: VAL_EN_AR("Pick a service, location, and time — a three-tap booking flow.", "اختر خدمة وموقعاً ووقتاً — تدفق حجز بثلاث ضغطات."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_addons.jpg",
-          alt: VAL_EN_AR("Ashafaq add-ons selection", "اختيار الإضافات في الشفق"),
-          title: VAL_EN_AR("Add-ons", "الإضافات"),
-          caption: VAL_EN_AR("Tack on interior cleaning, wax, or extras before checkout.", "أضف التنظيف الداخلي أو الشمع أو إضافات أخرى قبل الدفع."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_summary_booking.jpg",
-          alt: VAL_EN_AR("Ashafaq booking summary", "ملخّص الحجز في الشفق"),
-          title: VAL_EN_AR("Summary", "الملخّص"),
-          caption: VAL_EN_AR("Final summary with price breakdown and wallet payment.", "ملخّص نهائي مع تفصيل السعر والدفع من المحفظة."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_orders.jpg",
-          alt: VAL_EN_AR("Ashafaq orders list", "قائمة الطلبات في الشفق"),
-          title: VAL_EN_AR("Orders", "الطلبات"),
-          caption: VAL_EN_AR("Active and past orders with real-time state from Firestore.", "طلبات نشطة وسابقة بحالة فعلية من Firestore."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_map.jpg",
-          alt: VAL_EN_AR("Ashafaq live order map", "خريطة الطلبات الحيّة في الشفق"),
-          title: VAL_EN_AR("Live map", "الخريطة الحيّة"),
-          caption: VAL_EN_AR("Worker location and order state in real time.", "موقع العامل وحالة الطلب في الوقت الفعلي."),
-        },
-        {
-          src: "/images/projects/ashafaq/ashafaq_wallet.jpg",
-          alt: VAL_EN_AR("Ashafaq wallet and payments", "المحفظة والمدفوعات في الشفق"),
-          title: VAL_EN_AR("Wallet", "المحفظة"),
-          caption: VAL_EN_AR("Wallet balance, MyFatoorah top-ups, and payment history.", "رصيد المحفظة، شحن الرصيد عبر ماي فاتورة، وسجل المدفوعات."),
-        },
-      ],
+      screenshots: [fasih.home, fasih.schedule, fasih.privateLessons, fasih.subscriptions],
     },
   },
 
-  // ────────────────────────────────────────────────────────────────────────
-  // 2. SHAMFIX — graduation project, smart maintenance platform
-  // ────────────────────────────────────────────────────────────────────────
+  // ── Ashafaq, customer app ────────────────────────────────────────────
   {
-    slug: "shamfix",
-    title: VAL_EN_AR("ShamFix", "شام فيكس"),
-    tagline: VAL_EN_AR("Smart maintenance platform", "منصة صيانة ذكية"),
-    description: VAL_EN_AR(
-      "AI-assisted smart home and building maintenance platform that connects customers with vetted technicians. Two Flutter apps (Client and Technician), an eight-stage maintenance workflow, Stripe payments, and a Laravel API backend — built end-to-end.",
-      "منصة صيانة ذكية للمنازل والمباني مدعومة بالذكاء الاصطناعي، تربط العملاء بفنّيين موثوقين. تطبيقا Flutter (العميل والفنّي)، وتدفق صيانة من ثماني مراحل، ومدفوعات عبر Stripe، وخلفية بـ Laravel — مبنيّة كاملةً من الطرف إلى الطرف.",
+    slug: "ashafaq-car-wash",
+    title: t("Ashafaq Car Wash", "الشفق لغسيل السيارات"),
+    tagline: t("Car wash company, Saudi Arabia", "شركة غسيل سيارات في السعودية"),
+    description: t(
+      "The customer app of a car wash company in Riyadh. People book a mobile wash or a branch visit, subscribe to packages, send a wash as a gift and pay from their phone.",
+      "تطبيق العملاء لشركة غسيل سيارات في الرياض. يحجز العميل غسيلاً متنقلاً أو زيارة لفرع، ويشترك في باقة، ويهدي غسلة لشخص آخر، ويدفع من هاتفه.",
     ),
-    demoUrl: {
-      href: "https://youtu.be/n836lOuQZqg",
-      label: VAL_EN_AR("Watch full scenario on YouTube", "شاهد السيناريو كاملاً على YouTube"),
-    },
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "Clean Architecture",
-      "Laravel API",
-      "Firebase",
-      "FCM",
-      "Stripe",
-      "GoRouter",
-      "GetIt",
-      "Sqflite",
-      "AI fault diagnosis",
-    ],
-    metrics: [
-      { label: APPS_SHIPPED, value: VAL_EN_AR("2", "2") },
-      { label: VAL_EN_AR("Workflow stages", "مراحل سير العمل"), value: VAL_EN_AR("8", "8") },
-      { label: VAL_EN_AR("Roles", "الأدوار"), value: VAL_EN_AR("Customer + Technician", "عميل + فنّي") },
-    ],
-    icon: Wrench,
-    accent: "from-accent/20 to-transparent",
-    year: VAL_EN_AR("2025 — 2026", "2025 — 2026"),
-    role: VAL_EN_AR("Mobile architect · End-to-end build", "مهندس موبايل · بناء من البداية للنهاية"),
-    cover: {
-      src: "/images/projects/shamfix/ShamFix_home.jpg",
-      alt: VAL_EN_AR("ShamFix customer dashboard", "لوحة عميل شام فيكس"),
-      title: VAL_EN_AR("Home", "الرئيسية"),
-      caption: VAL_EN_AR("Customer dashboard with services and active requests.", "لوحة العميل مع الخدمات والطلبات النشطة."),
-    },
-    keywords: [
-      "Smart maintenance app",
-      "AI fault diagnosis Flutter",
-      "Laravel API Flutter integration",
-      "Stripe Firebase Flutter",
-      "ShamFix",
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "Clean Architecture", "GetIt", "GoRouter", "Dio", "Firestore", "FCM", "Google Maps", "MyFatoorah", "Tamara", "sqflite", "Shorebird", "Codemagic"],
+    metrics: [metric(FIGURES.ashafaqUsers, users), metric(FIGURES.ashafaqOperations, operations), metric(FIGURES.ashafaqBranches, branches)],
+    icon: Smartphone,
+    logo: "/images/apps/ashafaq.webp",
+    glow: "#E0A21B",
+    live: true,
+    year: t("Jun 2025 – Present", "حزيران 2025 – حتى الآن"),
+    role: flutterDeveloper,
+    cover: ashafaq.home,
+    secondCover: ashafaq.subscriptions,
+    keywords: ["Ashafaq Car Wash", "Saudi Arabia Flutter app", "booking app Flutter", "MyFatoorah Flutter", "Tamara Flutter"],
+    links: [
+      { kind: "play", href: "https://play.google.com/store/apps/details?id=com.ashafaq.wash" },
+      { kind: "ios", href: "https://apps.apple.com/sa/app/id6748883105" },
     ],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "ShamFix is a smart home and building maintenance platform that pairs customers with vetted technicians and applies AI-assisted fault diagnosis to triage requests before a technician is dispatched. It ships as two Flutter apps (Client and Technician) backed by a Laravel API, Firebase, and Stripe, with an eight-stage maintenance workflow that models the full job lifecycle.",
-        "شام فيكس منصة صيانة ذكية للمنازل والمباني، تربط العملاء بفنّيين موثوقين وتستخدم تشخيصاً ذكياً للأعطال لفرز الطلبات قبل إرسال الفنّي. تُطلق كتطبيقَي Flutter (العميل والفنّي) مدعومَين بخلفية Laravel وFirebase وStripe، مع تدفق صيانة من ثماني مراحل يُنمذج كامل دورة حياة الطلب.",
+      overview: t(
+        "Ashafaq is a hand car wash company with 11 branches in Riyadh and a mobile service that comes to the customer. I have worked on its apps since June 2025: the customer app, the worker app and the branch app. I still ship the customer app's releases and fix what comes back from production.",
+        "الشفق شركة غسيل سيارات يدوي لها 11 فرعاً في الرياض وخدمة متنقلة تصل إلى العميل. أعمل على تطبيقاتها منذ حزيران 2025: تطبيق العميل وتطبيق العامل وتطبيق الفروع. وما زلت أُصدر نسخ تطبيق العميل وأصلح ما يظهر في الإنتاج.",
       ),
-      problem: VAL_EN_AR(
-        "Finding a reliable home maintenance technician is fragmented and word-of-mouth. Customers can't compare providers or see ratings; technicians have no structured way to grow a customer base; and triaging a fault correctly the first time is hard, which leads to wasted dispatches and unhappy customers on both sides of the marketplace.",
-        "العثور على فنّي صيانة موثوق عملية مفكّكة تعتمد على الشفاهية. لا يستطيع العملاء مقارنة مقدّمي الخدمة أو رؤية التقييمات؛ ولا يملك الفنّيون طريقة منظّمة لتوسيع قاعدة عملائهم؛ والتشخيص الصحيح للعطل من المرّة الأولى صعب، ما يقود إلى زيارات مهدورة وعملاء غير راضين على طرفَي السوق.",
+      problem: t(
+        "A wash can happen at a branch or at the customer's door. It can be a single booking, part of a package, a company order or a gift. Each path has its own prices, times and payment rules, and the customer should still see one simple booking.",
+        "قد يكون الغسيل في فرع أو عند باب العميل. وقد يكون حجزاً واحداً أو جزءاً من باقة أو طلب شركة أو هدية. لكل مسار أسعاره ومواعيده وقواعد دفعه، ومع ذلك يجب أن يرى العميل حجزاً واحداً بسيطاً.",
       ),
-      solution: VAL_EN_AR(
-        "ShamFix combines a two-sided marketplace with AI-assisted fault diagnosis. The Client app guides users through describing the issue; an AI model suggests likely causes and severity to narrow scope before a technician is matched. The Technician app handles inbound jobs, status changes through eight workflow stages, in-app chat, and Stripe payouts. A Laravel API runs the business layer; Firebase handles auth and realtime messaging.",
-        "يجمع شام فيكس بين سوق ثنائي الأطراف وتشخيص ذكي للأعطال. يقود تطبيق العميل المستخدمَ عبر وصف المشكلة؛ ويقترح نموذج الذكاء الاصطناعي الأسباب المحتملة وحدّتها لتضييق النطاق قبل مطابقة الفنّي. ويتولّى تطبيق الفنّي الطلبات الواردة وتغييرات الحالة عبر ثماني مراحل، والمحادثات داخل التطبيق، ومدفوعات Stripe. تشغّل خلفية Laravel طبقة الأعمال، ويتولّى Firebase المصادقة والمراسلة الحيّة.",
+      solution: t(
+        "One five-step booking covers both services, from the address or branch to the final summary. Packages, custom plans, company accounts, family members, coupons and the wallet are all part of the same app. Push notifications tell the customer when the order moves.",
+        "حجز واحد من خمس خطوات يغطي الخدمتين، من العنوان أو الفرع حتى الملخص الأخير. والباقات والخطط المخصصة وحسابات الشركات وأفراد العائلة والكوبونات والمحفظة كلها في التطبيق نفسه. وتخبر الإشعارات العميل عندما تتغير حالة طلبه.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("AI-powered fault diagnosis", "تشخيص الأعطال بالذكاء الاصطناعي"),
-          body: VAL_EN_AR(
-            "Customers describe the issue; the model classifies likely faults and severity, narrowing the scope before a technician is dispatched.",
-            "يصف العملاء المشكلة، ويصنّف النموذج الأعطال المحتملة وحدّتها، فيُضيّق النطاق قبل إرسال الفنّي.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Eight-stage maintenance workflow", "تدفق صيانة من ثماني مراحل"),
-          body: VAL_EN_AR(
-            "Posted → matched → accepted → en-route → on-site → in-progress → completed → settled. Each stage is a first-class state with its own UI and notifications.",
-            "مُنشور ← مُطابَق ← مقبول ← في الطريق ← في الموقع ← قيد التنفيذ ← مُكتمل ← مُسوّى. كل مرحلة حالة من الدرجة الأولى لها واجهة وإشعارات خاصة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Stripe-backed payments", "مدفوعات عبر Stripe"),
-          body: VAL_EN_AR(
-            "End-to-end checkout, payouts, and a debt/credit ledger for both customers and technicians.",
-            "إتمام دفع كامل، تحويلات، ودفتر ديون/أرصدة لكل من العملاء والفنّيين.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Firebase real-time chat & FCM", "محادثة فعلية عبر Firebase وFCM"),
-          body: VAL_EN_AR(
-            "Per-request chat scoped to the active job, plus FCM-driven notifications for state changes.",
-            "محادثة لكل طلب محصورة بالعمل النشط، مع إشعارات تغيير الحالة عبر FCM.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Provider profiles", "ملفّات الفنّيين"),
-          body: VAL_EN_AR(
-            "Rated profiles with services, pricing, history, and a debt balance view so technicians always know where they stand.",
-            "ملفّات مع تقييمات، خدمات، تسعير، سجل، وعرض رصيد الديون ليعرف الفنّيون موقعهم دائماً.",
-          ),
-        },
+        block(t("Booking", "الحجز"), t("A mobile wash at a saved address or a visit to a branch, with the free time slots for that day.", "غسيل متنقل في عنوان محفوظ أو زيارة فرع، مع المواعيد المتاحة في ذلك اليوم.")),
+        block(t("Packages and plans", "الباقات والخطط"), t("Ready packages, plans the customer builds, and subscriptions that count the washes left.", "باقات جاهزة، وخطط يبنيها العميل، واشتراكات تعدّ الغسلات المتبقية.")),
+        block(t("Company accounts", "حسابات الشركات"), t("Bulk orders, members, company codes, reports and a company wallet.", "طلبات مجمّعة وأعضاء وأكواد شركات وتقارير ومحفظة للشركة.")),
+        block(t("Payments", "الدفع"), t("The in-app wallet, MyFatoorah and Tamara, with refunds shown in the wallet.", "المحفظة داخل التطبيق وماي فاتورة وتمارا، مع عرض المبالغ المستردة في المحفظة.")),
+        block(t("Gifts and family", "الهدايا والعائلة"), t("Send a wash to someone else, or share an account with family members.", "إهداء غسلة لشخص آخر، أو مشاركة الحساب مع أفراد العائلة.")),
+        block(t("Arabic and English", "العربية والإنجليزية"), t("Both languages, with right-to-left layout for Arabic.", "اللغتان معاً، مع اتجاه من اليمين إلى اليسار للعربية.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Two apps, one domain", "تطبيقان، نطاق واحد"),
-          body: VAL_EN_AR(
-            "Client and Technician apps share a domain layer that encodes the marketplace rules — request, offer, accepted job, completion, settlement. Forking would have meant maintaining the same rules twice.",
-            "يتشارك تطبيقا العميل والفنّي طبقة domain تُرمّز قواعد السوق — الطلب، العرض، العمل المقبول، الإكمال، التسوية. كان التفرّع سيعني صيانة القواعد نفسها مرّتين.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Bloc + Clean Architecture", "Bloc + Clean Architecture"),
-          body: VAL_EN_AR(
-            "The eight-stage lifecycle is modeled as explicit Bloc states, which made it testable and made edge cases visible at design time instead of in production.",
-            "نُمذجت دورة الحياة من ثماني مراحل كحالات Bloc صريحة، ما جعلها قابلة للاختبار وأظهر حالات الحدّ في وقت التصميم بدل الإنتاج.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Laravel API for business operations", "Laravel API لعمليات الأعمال"),
-          body: VAL_EN_AR(
-            "Stripe webhooks, ledger, pricing, and reporting live behind a REST boundary. Repositories on the Flutter side hide it from features.",
-            "تعيش روابط Stripe والدفتر والتسعير والتقارير خلف حدّ REST. تُخفيها الـ repositories على جانب Flutter عن الميزات.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Firebase for realtime", "Firebase للحالة الفعلية"),
-          body: VAL_EN_AR(
-            "Auth, Firestore for live request/offer/chat state, and FCM for transactional notifications.",
-            "المصادقة، وFirestore لحالة الطلب/العرض/المحادثة الحيّة، وFCM للإشعارات.",
-          ),
-        },
+        block(t("Features in three layers", "ميزات بثلاث طبقات"), t("Each feature has its own data, domain and presentation. GetIt puts them together, and screens talk to repositories, not to the network.", "لكل ميزة data وdomain وpresentation خاصة بها. يجمعها GetIt، وتتعامل الشاشات مع الـ repositories لا مع الشبكة.")),
+        block(t("One list of order states", "قائمة واحدة لحالات الطلب"), t("Pending, confirmed, accepted, on the way, processing, done, and the failure cases live in one enum, so every screen reads an order the same way.", "قيد الانتظار ومؤكد ومقبول وفي الطريق وقيد التنفيذ ومنتهٍ وحالات الفشل كلها في enum واحد، فتقرأ كل الشاشات الطلب بالطريقة نفسها.")),
+        block(t("Settings from Firestore", "إعدادات من Firestore"), t("Firestore holds app settings such as the oldest supported version, so an old build can be asked to update without a new release.", "يحفظ Firestore إعدادات مثل أقدم نسخة مدعومة، فيمكن مطالبة نسخة قديمة بالتحديث دون إصدار جديد.")),
+        block(t("Two ways to release", "طريقتان للإصدار"), t("Codemagic builds the iOS store version. Shorebird can deliver an urgent Dart fix without a new store release.", "يبني Codemagic نسخة iOS للمتجر. ويستطيع Shorebird إيصال إصلاح Dart عاجل دون إصدار جديد على المتجر.")),
       ],
       results: [
-        { label: VAL_EN_AR("Workflow stages", "مراحل سير العمل"), value: VAL_EN_AR("8", "8") },
-        { label: APPS_SHIPPED, value: VAL_EN_AR("2", "2") },
-        { label: VAL_EN_AR("Roles modeled", "أدوار مُنمذَجة"), value: VAL_EN_AR("Customer + Technician", "عميل + فنّي") },
+        metric(FIGURES.ashafaqUsers, users),
+        metric(FIGURES.ashafaqOperations, operations),
+        metric(FIGURES.ashafaqBranches, branches),
+        metric(FIGURES.ashafaqTests, tests),
       ],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Modeling the lifecycle as explicit states (not booleans) made onboarding new contributors fast — the diagram and the code matched.",
-          "نمذجة دورة الحياة كحالات صريحة (لا قِيَم منطقية) جعلت تأهيل المساهمين الجدد سريعاً — تطابقَ المخطّط مع الكود.",
-        ),
-        VAL_EN_AR(
-          "AI diagnosis is most valuable as a UX hint that narrows scope, not as a final verdict. Treating it that way avoided over-promising and under-delivering.",
-          "تشخيص الذكاء الاصطناعي أعلى قيمةً عندما يكون تلميحاً للتجربة يُضيّق النطاق، لا حكماً نهائياً. تعاملُنا معه على هذا النحو حال دون وعود مبالَغ بها ونتائج أقلّ منها.",
-        ),
-        VAL_EN_AR(
-          "Two-sided in one binary works if — and only if — roles gate routing rather than leaking into shared state.",
-          "النموذج الثنائي في تطبيق واحد ينجح إذا — وفقط إذا — كانت الأدوار تتحكّم بالتوجيه دون أن تتسرّب إلى الحالة المشتركة.",
-        ),
+        t("Explicit states paid for themselves the first time we had to trace a payment problem in production.", "الحالات الصريحة أثبتت قيمتها أول مرة احتجنا فيها إلى تتبّع مشكلة دفع في الإنتاج."),
+        t("Three apps on one backend only stay manageable with a strict repository boundary. Without it, work on one app quietly breaks another.", "ثلاثة تطبيقات على خلفية واحدة لا يمكن إدارتها إلا بحدود صارمة عند الـ repository. بدونها يكسر العمل على تطبيق تطبيقاً آخر بصمت."),
       ],
-      screenshots: [
-        {
-          src: "/images/projects/shamfix/ShamFix_splash.jpg",
-          alt: VAL_EN_AR("ShamFix splash screen", "شاشة البداية لشام فيكس"),
-          title: VAL_EN_AR("Splash", "شاشة البداية"),
-          caption: VAL_EN_AR("Branded entry point.", "نقطة دخول بهوية المنتج."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_home.jpg",
-          alt: VAL_EN_AR("ShamFix customer home dashboard", "لوحة عميل شام فيكس الرئيسية"),
-          title: VAL_EN_AR("Customer · Home", "العميل · الرئيسية"),
-          caption: VAL_EN_AR("Customer dashboard with services and active requests.", "لوحة العميل مع الخدمات والطلبات النشطة."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_map.jpg",
-          alt: VAL_EN_AR("ShamFix map view for service location", "عرض الخريطة في شام فيكس لاختيار موقع الخدمة"),
-          title: VAL_EN_AR("Service location", "موقع الخدمة"),
-          caption: VAL_EN_AR("Pick the service location on an interactive map.", "اختر موقع الخدمة على خريطة تفاعلية."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_user_accept_addons.jpg",
-          alt: VAL_EN_AR("ShamFix customer accepting add-ons", "العميل يقبل الإضافات في شام فيكس"),
-          title: VAL_EN_AR("Customer · Add-ons", "العميل · الإضافات"),
-          caption: VAL_EN_AR("Customer reviews and accepts add-ons proposed by the technician.", "يراجع العميل ويقبل الإضافات التي يقترحها الفنّي."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_pay_dept.jpg",
-          alt: VAL_EN_AR("ShamFix customer settlement and payment", "تسوية ودفع العميل في شام فيكس"),
-          title: VAL_EN_AR("Customer · Payment", "العميل · الدفع"),
-          caption: VAL_EN_AR("Settle the job balance via Stripe.", "تسوية رصيد العمل عبر Stripe."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_provider_home.jpg",
-          alt: VAL_EN_AR("ShamFix technician home dashboard", "لوحة الفنّي الرئيسية في شام فيكس"),
-          title: VAL_EN_AR("Technician · Home", "الفنّي · الرئيسية"),
-          caption: VAL_EN_AR("Technician inbox of inbound and active jobs.", "بريد الفنّي للطلبات الواردة والنشطة."),
-        },
-        {
-          src: "/images/projects/shamfix/ShamFix_provider_debt.jpg",
-          alt: VAL_EN_AR("ShamFix technician debt and earnings", "ديون وأرباح الفنّي في شام فيكس"),
-          title: VAL_EN_AR("Technician · Ledger", "الفنّي · الدفتر"),
-          caption: VAL_EN_AR("Earnings, debts, and payout history for the technician.", "الأرباح والديون وسجل التحويلات للفنّي."),
-        },
-      ],
+      screenshots: [ashafaq.home, ashafaq.address, ashafaq.branches, ashafaq.subscriptions, ashafaq.wallet],
     },
   },
 
-  // ────────────────────────────────────────────────────────────────────────
-  // 3. ASHAFAQ WORKER — production app
-  // ────────────────────────────────────────────────────────────────────────
+  // ── Öğrenci ──────────────────────────────────────────────────────────
   {
-    slug: "ashafaq-worker",
-    title: VAL_EN_AR("Ashafaq Worker App", "تطبيق عامل الشفق"),
-    tagline: VAL_EN_AR("Internal production app · Saudi Arabia", "تطبيق إنتاجي داخلي · المملكة العربية السعودية"),
-    description: VAL_EN_AR(
-      "Worker-side companion app for the Ashafaq Car Wash platform. Built for field workers across Saudi Arabia to claim and complete jobs through an explicit five-stage order workflow (Pending → Accepted → Arrived → In Progress → Completed). Multi-language UI in Arabic, English, Hindi, and Bengali to match the on-the-ground workforce. Always online — every state change syncs live via Firestore and FCM.",
-      "تطبيق العامل المرافق لمنصة الشفق لغسيل السيارات. مبنيّ للعمال الميدانيين في المملكة العربية السعودية لاستلام الطلبات وإكمالها عبر تدفّق صريح من خمس مراحل (قيد الانتظار ← مقبول ← وصل ← قيد التنفيذ ← مُكتمل). واجهة متعدّدة اللغات بالعربية والإنجليزية والهندية والبنغالية لتناسب فريق العمل في الميدان. متصل دائماً — كل تغيير حالة يُزامَن حيّاً عبر Firestore وFCM.",
+    slug: "ogrenci",
+    title: t("Öğrenci", "Öğrenci"),
+    tagline: t("Education platform, Turkey", "منصة تعليمية في تركيا"),
+    description: t(
+      "The student app of Öğrenci Online: the schedule, live classes, recordings, private lessons and a points wallet in one place, with a teacher side in the same app.",
+      "تطبيق الطلاب لدى Öğrenci Online: الجدول والحصص المباشرة والتسجيلات والدروس الخاصة ومحفظة النقاط في مكان واحد، مع واجهة للمعلم في التطبيق نفسه.",
     ),
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "Clean Architecture",
-      "Firebase",
-      "Firestore",
-      "FCM",
-      "REST APIs",
-      "GoRouter",
-      "GetIt",
-      "i18n (AR / EN / HI / BN)",
-    ],
+    stack: ["Flutter", "Dart", "Riverpod", "Dio", "Zoom Meeting SDK", "FCM", "Secure Storage", "Codemagic"],
     metrics: [
-      { label: VAL_EN_AR("Order stages", "مراحل الطلب"), value: VAL_EN_AR("5", "5") },
-      { label: VAL_EN_AR("Languages", "اللغات"), value: VAL_EN_AR("AR · EN · HI · BN", "العربية · الإنجليزية · الهندية · البنغالية") },
-      { label: VAL_EN_AR("Status", "الحالة"), value: VAL_EN_AR("In production", "في الإنتاج") },
+      metric(FIGURES.ogrenciTests, tests),
+      metric("3", t("Languages: Arabic, Turkish, English", "لغات: العربية والتركية والإنجليزية")),
+      metric("2", t("Roles: student and teacher", "دوران: طالب ومعلم")),
     ],
-    icon: HardHat,
-    accent: "from-primary/15 to-transparent",
-    year: VAL_EN_AR("Jul 2025 — Aug 2025", "تموز 2025 — آب 2025"),
-    role: VAL_EN_AR("Flutter Engineer · Worker app owner", "مهندس Flutter · مسؤول تطبيق العامل"),
-    keywords: [
-      "Flutter production app",
-      "Multi-language Flutter app",
-      "Arabic English Hindi Bengali Flutter",
-      "Worker dispatch app",
-      "Field operations Flutter",
-      "Ashafaq Worker",
+    icon: Smartphone,
+    logo: "/images/apps/ogrenci.webp",
+    glow: "#9A5BDB",
+    live: true,
+    year: t("Sep 2026 – Present", "أيلول 2026 – حتى الآن"),
+    role: flutterDeveloper,
+    cover: ogrenci.recorded,
+    secondCover: ogrenci.progress,
+    keywords: ["Öğrenci Online", "student app Flutter", "Riverpod app", "live classes app", "recorded lessons app"],
+    links: [
+      { kind: "play", href: "https://play.google.com/store/apps/details?id=com.orangi.student" },
+      { kind: "ios", href: "https://apps.apple.com/tr/app/id6807410298" },
     ],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "The Ashafaq Worker app is the field-side of the Ashafaq Car Wash platform. It's the tool every car wash worker uses to receive, work, and complete jobs — a focused production app deployed across the Saudi market alongside the Client and Branch apps. The UI ships in Arabic, English, Hindi, and Bengali to match the actual workforce, and the order lifecycle is modeled as five explicit stages: Pending → Accepted → Arrived → In Progress → Completed.",
-        "تطبيق عامل الشفق هو الواجهة الميدانية لمنصة الشفق لغسيل السيارات. إنه الأداة التي يستخدمها كل عامل غسيل لاستلام العمل وتنفيذه وإكماله — تطبيق إنتاجي مُركَّز مُطلَق في السوق السعودي إلى جانب تطبيقَي العميل والفرع. تأتي الواجهة بالعربية والإنجليزية والهندية والبنغالية لتناسب فريق العمل الفعلي، ودورة حياة الطلب مُنمذَجة بخمس مراحل صريحة: قيد الانتظار ← مقبول ← وصل ← قيد التنفيذ ← مُكتمل.",
+      overview: t(
+        "Öğrenci Online is an education institution in Turkey, associated with the Fasih organisation. Its app tells a student what class is on now, what is left to watch, and when the next private lesson is. Teachers use the same app with their own screens.",
+        "Öğrenci Online مؤسسة تعليمية في تركيا مرتبطة بمؤسسة فصيح. يخبر تطبيقها الطالب أي حصة تُعقد الآن، وماذا بقي للمشاهدة، ومتى الدرس الخاص القادم. ويستخدم المعلمون التطبيق نفسه بشاشاتهم الخاصة.",
       ),
-      problem: VAL_EN_AR(
-        "Field workers in the Saudi car wash industry come from a multilingual workforce — Arabic, English, Hindi, and Bengali speakers all working side by side. They need a tool that they can read in their own language, that surfaces the right job at the right time, and that handles state transitions correctly even when network connectivity in a parking lot is unreliable. A generic English-only app doesn't ship.",
-        "يأتي العمال الميدانيون في قطاع غسيل السيارات السعودي من قوى عاملة متعدّدة اللغات — متحدّثو العربية والإنجليزية والهندية والبنغالية يعملون جنباً إلى جنب. يحتاجون إلى أداة يمكنهم قراءتها بلغتهم، تُظهر الطلب الصحيح في الوقت الصحيح، وتُعالج تحوّلات الحالة بشكل صحيح حتى عندما يكون اتصال الشبكة في موقف السيارات غير موثوق. تطبيق إنجليزي فقط لا يُمكن إطلاقه.",
+      problem: t(
+        "A student's day is split between live classes, recordings to finish and private lessons to book. The app has to answer one question before anything else: what do I have now?",
+        "يتوزع يوم الطالب بين حصص مباشرة وتسجيلات عليه إكمالها ودروس خاصة يريد حجزها. على التطبيق أن يجيب عن سؤال واحد قبل أي شيء: ماذا عندي الآن؟",
       ),
-      solution: VAL_EN_AR(
-        "A focused Flutter app with full i18n in four languages and an explicit five-stage state machine for orders. FCM push delivers a deep link directly to the assigned job; the worker accepts it, confirms arrival, marks in-progress, and completes — each transition broadcast over Firestore to the Client app in real time. The app is designed for always-connected use in the field, where a live connection is required to stay in sync with the dispatch pipeline.",
-        "تطبيق Flutter مُركَّز بدعم i18n كامل بأربع لغات وآلة حالة صريحة من خمس مراحل للطلبات. يُسلِّم FCM رابطاً عميقاً مباشرة إلى الطلب المُسنَد؛ يقبله العامل، ثم يؤكّد وصوله، ثم يُحدّد البدء، ثم الإكمال — وكل تحوّل يُبَثّ عبر Firestore إلى تطبيق العميل في الوقت الفعلي. التطبيق مُصمَّم للاستخدام مع اتصال دائم في الميدان، إذ يتطلّب اتصالاً حيّاً للبقاء متزامناً مع خطّ الإسناد.",
+      solution: t(
+        "The home screen opens on today's class, and one tap joins it. Recordings remember where the student stopped. Private lessons are booked from a calendar of the teacher's open times, and every points movement is listed in the wallet.",
+        "تُفتح الشاشة الرئيسية على حصة اليوم، وضغطة واحدة تكفي للانضمام. وتتذكر التسجيلات أين توقف الطالب. وتُحجز الدروس الخاصة من تقويم بأوقات المعلم المتاحة، وكل حركة نقاط مسجلة في المحفظة.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("Five-stage order workflow", "تدفّق الطلب من خمس مراحل"),
-          body: VAL_EN_AR(
-            "Explicit Pending → Accepted → Arrived → In Progress → Completed states with their own UI and validation. No implicit transitions, no booleans pretending to be states.",
-            "حالات صريحة: قيد الانتظار ← مقبول ← وصل ← قيد التنفيذ ← مُكتمل، لكل منها واجهة وتحقّق خاصّ. لا تحوّلات ضمنيّة ولا قِيَم منطقية تتظاهر بالحالات.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Multi-language UI", "واجهة متعدّدة اللغات"),
-          body: VAL_EN_AR(
-            "Full localization in Arabic, English, Hindi, and Bengali — including RTL handling for Arabic.",
-            "ترجمة كاملة بالعربية والإنجليزية والهندية والبنغالية — مع دعم اتجاه الكتابة من اليمين لليسار للعربية.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Real-time order updates", "تحديثات الطلبات في الوقت الفعلي"),
-          body: VAL_EN_AR(
-            "Order state streams live from Firestore; new assignments and status changes land on the worker's screen instantly.",
-            "تتدفّق حالة الطلب حيّاً من Firestore؛ وتصل الإسنادات وتغييرات الحالة إلى شاشة العامل فوراً.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Push notifications via FCM", "إشعارات الدفع عبر FCM"),
-          body: VAL_EN_AR(
-            "Job assignments arrive via push with a deep link to the active job — no manual refresh.",
-            "تصل إسنادات الطلبات عبر إشعارات الدفع مع رابط عميق إلى الطلب النشط — دون أي تحديث يدوي.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Worker status management", "إدارة حالة العامل"),
-          body: VAL_EN_AR(
-            "Worker toggles availability and breaks. State is broadcast to the platform in real time so dispatch always reflects who is actually working.",
-            "يبدّل العامل التوفّر والاستراحات. تُبَثّ الحالة إلى المنصة في الوقت الفعلي بحيث يعكس الإسناد دائماً من هو فعلياً على العمل.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Route & location support", "دعم المسار والموقع"),
-          body: VAL_EN_AR(
-            "Built-in navigation handoff to the customer location and live location for the Client app.",
-            "تمرير التنقّل المدمج إلى موقع العميل وموقع حيّ يظهر في تطبيق العميل.",
-          ),
-        },
+        block(t("Join a live class", "الانضمام إلى الحصة"), t("From the home screen or the schedule, in one tap.", "من الشاشة الرئيسية أو الجدول، بضغطة واحدة.")),
+        block(t("Recordings that resume", "تسجيلات تُستأنف"), t("The app saves the position in each recording and shows how much is left.", "يحفظ التطبيق موضع التوقف في كل تسجيل ويعرض كم بقي منه.")),
+        block(t("Private lessons", "الدروس الخاصة"), t("Choose the subject, the teacher and an open time, then follow the request until the teacher accepts.", "اختيار المادة والمعلم ووقت متاح، ثم متابعة الطلب حتى يوافق المعلم.")),
+        block(t("Attendance and reports", "الحضور والتقارير"), t("Attendance by subject, progress in each recording and monthly reports.", "الحضور حسب المادة، والتقدّم في كل تسجيل، وتقارير شهرية.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Bloc state machines per flow", "آلات حالة Bloc لكل تدفق"),
-          body: VAL_EN_AR(
-            "Order lifecycle, availability, and authentication each modeled as their own Bloc. Transitions are explicit and testable.",
-            "دورة حياة الطلب والتوفّر والمصادقة، كلّها مُنمذَجة كـ Bloc خاص. التحوّلات صريحة وقابلة للاختبار.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Shared domain with the Client app", "نطاق مشترك مع تطبيق العميل"),
-          body: VAL_EN_AR(
-            "Reuses the Ashafaq platform domain layer (order, worker, payment). Business rules stay consistent across both apps.",
-            "يُعيد استخدام طبقة domain لمنصة الشفق (الطلب، العامل، الدفع). تبقى قواعد العمل ثابتة عبر التطبيقَين.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Always-connected dispatch", "إسناد بحاجة اتصال دائم"),
-          body: VAL_EN_AR(
-            "The Worker app requires a live connection: assignments, state changes, and completions all round-trip through Firestore so dispatch is never out of date.",
-            "يتطلّب تطبيق العامل اتصالاً حيّاً: الإسناد وتغييرات الحالة والإكمال تمرّ جميعها عبر Firestore بحيث لا يتأخّر الإسناد أبداً.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Four-language i18n pipeline", "خطّ i18n بأربع لغات"),
-          body: VAL_EN_AR(
-            "Translations split per feature module so adding a language is a localized change, not a global one.",
-            "الترجمات موزّعة لكل وحدة ميزة بحيث تكون إضافة لغة تعديلاً موضعياً لا عالمياً.",
-          ),
-        },
+        block(t("Riverpod by feature", "Riverpod لكل ميزة"), t("State lives in providers next to the feature that needs it, with data, domain and presentation kept apart.", "الحالة في providers بجانب الميزة التي تحتاجها، مع فصل data وdomain وpresentation.")),
+        block(t("Always a way into the class", "طريق دائم إلى الحصة"), t("One piece of code decides how to join: inside the app with the Zoom SDK when it can, and through the class link when it cannot.", "جزء واحد من الكود يقرر طريقة الانضمام: داخل التطبيق عبر Zoom SDK إن أمكن، وعبر رابط الحصة إن لم يمكن.")),
+        block(t("A demo mode", "وضع تجريبي"), t("The app can run on built-in sample data, so it can be shown without a real student's account.", "يمكن تشغيل التطبيق على بيانات تجريبية مدمجة، فيُعرض دون حساب طالب حقيقي.")),
+        block(t("Right-to-left from the start", "اتجاه عربي من البداية"), t("Arabic, Turkish and English share the same screens, built for both directions.", "العربية والتركية والإنجليزية تتشارك الشاشات نفسها، وهي مبنية للاتجاهين.")),
       ],
       results: [
-        { label: VAL_EN_AR("Order stages", "مراحل الطلب"), value: VAL_EN_AR("5", "5") },
-        { label: VAL_EN_AR("Languages", "اللغات"), value: VAL_EN_AR("4", "4") },
-        { label: VAL_EN_AR("Status", "الحالة"), value: VAL_EN_AR("In production", "في الإنتاج") },
-        { label: VAL_EN_AR("Sync", "المزامنة"), value: VAL_EN_AR("Real-time", "في الوقت الفعلي") },
+        metric(FIGURES.educationUsers, educationUsers),
+        metric(FIGURES.ogrenciTests, tests),
+        metric("3", languages),
+        metric("2", t("Stores: Google Play and App Store", "متجران: Google Play وApp Store")),
       ],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Designing for a real multilingual workforce changes everything — font selection, line height, RTL handling, and string length budgeting all have to be in the design from day one.",
-          "التصميم لقوى عاملة متعدّدة اللغات فعلياً يُغيّر كل شيء — اختيار الخط، ارتفاع السطر، التعامل مع RTL، وميزانية طول النصوص — كلّها يجب أن تكون في التصميم منذ اليوم الأول.",
-        ),
-        VAL_EN_AR(
-          "An explicit state per workflow stage (not booleans) made it possible to add per-stage UI and validation later without touching the rest of the flow.",
-          "حالة صريحة لكل مرحلة عمل (لا قِيَم منطقية) جعلت من الممكن إضافة واجهة وتحقّق خاصّين بكل مرحلة لاحقاً دون لمس بقيّة التدفّق.",
-        ),
-        VAL_EN_AR(
-          "FCM deep links into the assigned job are the single highest-leverage UX choice for a field app — every saved tap compounds across hundreds of orders per day.",
-          "روابط FCM العميقة إلى الطلب المُسنَد هي أكثر قرار تجربة استخدام تأثيراً في تطبيق ميداني — كل ضغطة يتم توفيرها تتراكم عبر مئات الطلبات يومياً.",
-        ),
+        t("A join button can't have a dead end. If the first way in fails, the app should already know the second.", "زر الانضمام لا يحتمل طريقاً مسدوداً. إذا فشل الطريق الأول فعلى التطبيق أن يعرف الثاني مسبقاً."),
+        t("Coming from BLoC, Riverpod changed the syntax and not the rule: logic stays out of the widget.", "بعد BLoC، غيّر Riverpod الصياغة ولم يغيّر القاعدة: المنطق يبقى خارج الواجهة."),
       ],
-      screenshots: [],
+      screenshots: [ogrenci.recorded, ogrenci.progress, ogrenci.recordings, ogrenci.privateLessons],
     },
   },
 
-  // ────────────────────────────────────────────────────────────────────────
-  // 4. ASHAFAQ BRANCH — internal branch-management app
-  // ────────────────────────────────────────────────────────────────────────
+  // ── Ashafaq, branch app ──────────────────────────────────────────────
   {
     slug: "ashafaq-branch",
-    title: VAL_EN_AR("Ashafaq Branch App", "تطبيق فرع الشفق"),
-    tagline: VAL_EN_AR("Internal branch operations · 11 branches in Riyadh", "عمليات الفروع الداخلية · 11 فرعاً في الرياض"),
-    description: VAL_EN_AR(
-      "Al Shafaq operates 11 physical branches across Riyadh and needed a dedicated app to coordinate incoming wash requests across all of them. I designed and built the branch-side Flutter app so branch managers can receive, review, and dispatch customer requests seamlessly across every location.",
-      "تُدير شركة الشفق 11 فرعاً في الرياض واحتاجت إلى تطبيق مخصّص لتنسيق طلبات الغسيل الواردة عبر كل الفروع. صمّمت وبنيت تطبيق Flutter لجانب الفرع بحيث يستطيع مديرو الفروع استلام طلبات العملاء ومراجعتها وإسنادها بسلاسة عبر كل موقع.",
+    title: t("Ashafaq Branch App", "تطبيق فروع الشفق"),
+    tagline: t("Internal app, 11 branches in Riyadh", "تطبيق داخلي، 11 فرعاً في الرياض"),
+    description: t(
+      "The app the branch teams use to accept orders and move them through to done, including bulk orders from companies.",
+      "التطبيق الذي تستخدمه فرق الفروع لقبول الطلبات ومتابعتها حتى الانتهاء، بما فيها طلبات الشركات المجمّعة.",
     ),
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "Clean Architecture",
-      "Firebase",
-      "Firestore",
-      "REST APIs",
-      "FCM",
-      "GoRouter",
-      "GetIt",
-    ],
-    metrics: [
-      { label: VAL_EN_AR("Live branches", "فروع نشطة"), value: VAL_EN_AR("11", "11") },
-      { label: VAL_EN_AR("Region", "المنطقة"), value: VAL_EN_AR("Riyadh", "الرياض") },
-      { label: VAL_EN_AR("Assignment", "الإسناد"), value: VAL_EN_AR("1-tap", "بضغطة واحدة") },
-    ],
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "GoRouter", "Dio", "FCM", "Google Maps", "sqflite"],
+    metrics: [metric(FIGURES.ashafaqBranches, branches), metric("4", languages), metric("5", orderStages)],
     icon: Building2,
-    accent: "from-accent/15 to-transparent",
-    year: VAL_EN_AR("Jan 2026 — Mar 2026", "كانون الثاني 2026 — آذار 2026"),
-    role: VAL_EN_AR("Flutter Engineer · Branch app owner", "مهندس Flutter · مسؤول تطبيق الفرع"),
-    keywords: [
-      "Flutter operations app",
-      "Branch management Flutter",
-      "Multi-branch Flutter app",
-      "Ashafaq Branch",
-      "Riyadh car wash operations",
-    ],
+    logo: "/images/apps/ashafaq.webp",
+    glow: "#2E6BD6",
+    year: t("Jan 2026 – Mar 2026", "كانون الثاني 2026 – آذار 2026"),
+    role: flutterDeveloper,
+    flow: [t("Confirmed", "مؤكد"), t("Accepted", "مقبول"), t("On the way", "في الطريق"), t("Processing", "قيد التنفيذ"), t("Done", "منتهٍ")],
+    keywords: ["branch management app", "Flutter operations app", "Ashafaq Branch", "multi-language Flutter app"],
+    links: [],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "The Ashafaq Branch app is the internal tool the company uses to run its 11 branches in Riyadh on the same platform as the Client and Worker apps. Branch managers use it every day to receive incoming wash requests, review them, and assign the right worker to the right job — without leaving the app.",
-        "تطبيق فرع الشفق هو الأداة الداخلية التي تستخدمها الشركة لإدارة 11 فرعاً في الرياض على المنصة نفسها التي يعمل عليها تطبيقا العميل والعامل. يستخدمه مديرو الفروع يومياً لاستلام طلبات الغسيل الواردة ومراجعتها وإسناد العامل المناسب للطلب المناسب — دون مغادرة التطبيق.",
+      overview: t(
+        "Ashafaq runs 11 branches in Riyadh. This app is the working tool of the people in them: it shows the orders waiting, lets the team accept one, and follows it step by step until the car is done.",
+        "تشغّل الشفق 11 فرعاً في الرياض. هذا التطبيق أداة العمل اليومية للعاملين فيها: يعرض الطلبات المنتظرة، ويتيح قبول الطلب، ثم يتابعه خطوة خطوة حتى تنتهي السيارة.",
       ),
-      problem: VAL_EN_AR(
-        "With 11 branches operating at the same time, the company needed a way to organize incoming customer wash requests per branch, keep managers in sync with the field, and eliminate the friction of coordinating jobs over phone calls and spreadsheets. Requests were arriving from the Client app faster than any manual workflow could keep up with.",
-        "مع تشغيل 11 فرعاً في الوقت نفسه، احتاجت الشركة إلى طريقة لتنظيم طلبات الغسيل الواردة من العملاء لكل فرع، وإبقاء المديرين متزامنين مع الميدان، وإزالة احتكاك تنسيق الطلبات عبر المكالمات وجداول البيانات. كانت الطلبات تصل من تطبيق العميل بوتيرة أسرع من أي سير عمل يدوي.",
+      problem: t(
+        "Orders come from the customer app while the team is busy with cars. They need to see what is new, what is in progress and what comes next, without calling anyone, and in the language they read best.",
+        "تصل الطلبات من تطبيق العميل والفريق مشغول بالسيارات. يحتاج إلى معرفة الجديد والجاري والتالي دون أن يتصل بأحد، وباللغة التي يقرأها أفضل.",
       ),
-      solution: VAL_EN_AR(
-        "I built a dedicated branch-side Flutter app that plugs into the Ashafaq platform. Each branch sees only its own queue of incoming requests, managers process them in one tap, and the assignment fires straight through Firestore and FCM to the assigned worker in real time — so the request the customer just placed becomes an active job on the ground within seconds.",
-        "بنيت تطبيق Flutter مخصّصاً لجانب الفرع يتّصل بمنصة الشفق. يرى كل فرع طابور طلباته الواردة فقط، ويعالجها المديرون بضغطة واحدة، ويُرسَل الإسناد مباشرة عبر Firestore وFCM إلى العامل المُسنَد في الوقت الفعلي — بحيث يصبح الطلب الذي قدّمه العميل للتّو عملاً نشطاً في الميدان خلال ثوانٍ.",
+      solution: t(
+        "Each order shows only the next valid action. New orders arrive by push notification, and the list also refreshes by itself, so a missed notification doesn't become a missed order. Bulk orders from a company appear as one group.",
+        "يعرض كل طلب الخطوة التالية الصحيحة فقط. تصل الطلبات الجديدة بإشعار، وتتحدث القائمة من تلقاء نفسها أيضاً، فلا يتحول إشعار فائت إلى طلب فائت. وتظهر طلبات الشركة المجمّعة كمجموعة واحدة.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("Branch operations dashboard", "لوحة عمليات الفرع"),
-          body: VAL_EN_AR(
-            "Single screen per branch showing incoming wash requests and their status — the manager's home base for the whole day.",
-            "شاشة واحدة لكل فرع تعرض طلبات الغسيل الواردة وحالتها — قاعدة المدير الرئيسية لليوم كاملاً.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Live request handling", "استلام الطلبات فورياً"),
-          body: VAL_EN_AR(
-            "New customer requests appear in real time via Firestore — no manual refresh, no missed jobs.",
-            "تظهر طلبات العملاء الجديدة فورياً عبر Firestore — دون تحديث يدوي ودون طلبات ضائعة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("One-tap worker assignment", "إسناد العامل بضغطة واحدة"),
-          body: VAL_EN_AR(
-            "Manager assigns a worker to a request; the change broadcasts to the Client and Worker apps in one round-trip — no double-dispatch.",
-            "يُسنِد المدير عاملاً للطلب؛ ويُبَثّ التغيير إلى تطبيقَي العميل والعامل في رحلة واحدة — دون ازدواج إسناد.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Multi-branch support", "دعم تعدّد الفروع"),
-          body: VAL_EN_AR(
-            "Scales across 11 branches today; adding a 12th branch is a configuration change, not a redeploy.",
-            "يتوسّع عبر 11 فرعاً حالياً؛ وإضافة فرع ثاني عشر تغييرُ إعدادات لا إعادةَ نشر.",
-          ),
-        },
+        block(t("Order details", "تفاصيل الطلب"), t("Package, add-ons, car, plate and location on one screen.", "الباقة والإضافات والسيارة واللوحة والموقع في شاشة واحدة.")),
+        block(t("Company orders", "طلبات الشركات"), t("Bulk orders from one company are grouped and updated together.", "طلبات الشركة الواحدة مجمّعة وتُحدَّث معاً.")),
+        block(t("Notifications", "الإشعارات"), t("Push notifications for new orders, with an inbox inside the app.", "إشعارات بالطلبات الجديدة، مع صندوق لها داخل التطبيق.")),
+        block(t("Four languages", "أربع لغات"), t("Arabic, English, Hindi and Bengali.", "العربية والإنجليزية والهندية والبنغالية.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Realtime ops via Firestore", "عمليات حيّة عبر Firestore"),
-          body: VAL_EN_AR(
-            "Queue and request state flow through Firestore listeners scoped per branch, so each branch only pays for its own reads.",
-            "يتدفّق الطابور وحالة الطلب عبر مستمعي Firestore محصورين لكل فرع، بحيث يدفع كل فرع تكلفة قراءاته فقط.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Shared domain with the Ashafaq platform", "نطاق مشترك مع منصة الشفق"),
-          body: VAL_EN_AR(
-            "The Branch app reuses the same domain layer as the Client and Worker apps. Business rules stay aligned automatically.",
-            "يُعيد تطبيق الفرع استخدام طبقة domain نفسها التي يستخدمها تطبيقا العميل والعامل. تبقى قواعد العمل متوافقة تلقائياً.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Branch-scoped data model", "نموذج بيانات مَحصور بالفرع"),
-          body: VAL_EN_AR(
-            "All queries and listeners are scoped by branch ID, so adding a branch doesn't grow query cost for the existing ones.",
-            "كل الاستعلامات والمستمعين محصورون بمعرّف الفرع، لذا فإن إضافة فرع لا تزيد تكلفة الاستعلام للفروع القائمة.",
-          ),
-        },
+        block(t("The server owns the states", "الخادم يملك الحالات"), t("The app reads each state from the API and knows only which step may follow, so a new state on the server doesn't break older versions.", "يقرأ التطبيق كل حالة من الـ API ويعرف فقط الخطوة التي قد تليها، فلا تكسر حالة جديدة على الخادم النسخ القديمة.")),
+        block(t("Required updates", "تحديثات إلزامية"), t("Firestore stores the oldest version allowed, and a device left on an older build is asked to update.", "يحفظ Firestore أقدم نسخة مسموحة، والجهاز الذي بقي على نسخة أقدم يُطلب منه التحديث.")),
       ],
       results: [
-        { label: VAL_EN_AR("Live branches", "فروع نشطة"), value: VAL_EN_AR("11", "11") },
-        { label: VAL_EN_AR("Region", "المنطقة"), value: VAL_EN_AR("Riyadh", "الرياض") },
-        { label: VAL_EN_AR("Assignment", "الإسناد"), value: VAL_EN_AR("1-tap", "بضغطة واحدة") },
-        { label: VAL_EN_AR("Status", "الحالة"), value: VAL_EN_AR("In production", "في الإنتاج") },
+        metric(FIGURES.ashafaqBranches, branches),
+        metric("4", languages),
+        metric("5", orderStages),
+        metric("3", monthsOfWork),
       ],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Scoping every read by branch ID from day one made adding the 11th branch a non-event. Multi-tenancy is much cheaper to design in than to retrofit.",
-          "حصرُ كل قراءة بمعرّف الفرع منذ اليوم الأول جعل إضافة الفرع الحادي عشر حدثاً غير مُلاحَظ. تعدّد المستأجرين أرخص بكثير عند تصميمه من البداية لا عند إضافته لاحقاً.",
-        ),
-        VAL_EN_AR(
-          "Operational tools should feel like one screen, not a tree of nested pages. A manager should never tap five times to assign a worker — they tap once.",
-          "أدوات العمليات يجب أن تُشعِر بأنها شاشة واحدة، لا شجرة من الصفحات المتداخلة. يجب ألّا يضغط المدير خمس مرّات لإسناد عامل — بل ضغطة واحدة.",
-        ),
+        t("A work tool should feel like one screen. Every extra tap repeats with every order.", "أداة العمل يجب أن تبدو كشاشة واحدة. كل ضغطة زائدة تتكرر مع كل طلب."),
+        t("Push is a hint, not a guarantee. Anything important needs a second way to arrive.", "الإشعار تنبيه وليس ضماناً. كل ما هو مهم يحتاج إلى طريق ثانٍ للوصول."),
       ],
       screenshots: [],
     },
   },
 
-  // ────────────────────────────────────────────────────────────────────────
-  // 5. FOOD DELIVERY (Wassi)
-  // ────────────────────────────────────────────────────────────────────────
+  // ── Ashafaq, worker app ──────────────────────────────────────────────
+  {
+    slug: "ashafaq-worker",
+    title: t("Ashafaq Worker App", "تطبيق عمال الشفق"),
+    tagline: t("Internal app, Saudi Arabia", "تطبيق داخلي في السعودية"),
+    description: t(
+      "Built from scratch for the workers who wash the cars. It takes a job from pending to completed in five steps, in the four languages the team speaks.",
+      "بُني من الصفر للعمال الذين يغسلون السيارات. ينقل الطلب من الانتظار إلى الاكتمال بخمس خطوات، وبأربع لغات يتكلمها الفريق.",
+    ),
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "Clean Architecture", "REST APIs", "FCM"],
+    metrics: [metric("4", languages), metric("5", orderStages), metric("2", t("Months to build", "شهران للبناء"))],
+    icon: HardHat,
+    logo: "/images/apps/ashafaq.webp",
+    glow: "#2AA6B8",
+    year: t("Jul 2025 – Aug 2025", "تموز 2025 – آب 2025"),
+    role: flutterDeveloper,
+    flow: [t("Pending", "قيد الانتظار"), t("Accepted", "مقبول"), t("Arrived", "وصل"), t("In progress", "قيد التنفيذ"), t("Completed", "مكتمل")],
+    keywords: ["field worker app", "Arabic English Hindi Bengali Flutter", "Ashafaq Worker", "Flutter operations app"],
+    links: [],
+    caseStudy: {
+      overview: t(
+        "The worker app is the field side of Ashafaq. A worker receives a job, goes to the car, washes it and closes the job from the phone. I built it from scratch in the summer of 2025.",
+        "تطبيق العامل هو الجانب الميداني من الشفق. يستلم العامل الطلب ويصل إلى السيارة ويغسلها ويغلق الطلب من هاتفه. بنيته من الصفر في صيف 2025.",
+      ),
+      problem: t(
+        "The team speaks Arabic, English, Hindi and Bengali. An app in one language would leave part of it guessing, and a guess here means a car washed late or at the wrong address.",
+        "يتكلم الفريق العربية والإنجليزية والهندية والبنغالية. تطبيق بلغة واحدة يترك جزءاً منه يخمّن، والتخمين هنا يعني سيارة تأخرت أو عنواناً خاطئاً.",
+      ),
+      solution: t(
+        "The whole job fits five clear stages: pending, accepted, arrived, in progress, completed. Each stage has its own screen state, so the worker always knows what comes next. A notification opens the job it talks about.",
+        "العمل كله في خمس مراحل واضحة: قيد الانتظار، مقبول، وصل، قيد التنفيذ، مكتمل. لكل مرحلة واجهتها، فيعرف العامل دائماً ما الخطوة التالية. والإشعار يفتح الطلب الذي يتحدث عنه.",
+      ),
+      keyFeatures: [
+        block(t("Five stages", "خمس مراحل"), t("The job is always in exactly one stage, and only the next step can be taken.", "الطلب دائماً في مرحلة واحدة، ولا يمكن إلا الانتقال إلى الخطوة التالية.")),
+        block(t("Four languages", "أربع لغات"), t("Arabic, English, Hindi and Bengali, with right-to-left layout for Arabic.", "العربية والإنجليزية والهندية والبنغالية، مع اتجاه من اليمين إلى اليسار للعربية.")),
+        block(t("Job notifications", "إشعارات الطلبات"), t("A new job arrives by push and opens directly.", "يصل الطلب الجديد بإشعار ويُفتح مباشرة.")),
+        block(t("Directions", "الاتجاهات"), t("The customer's location opens in the phone's maps app.", "يُفتح موقع العميل في تطبيق الخرائط على الهاتف.")),
+      ],
+      architecture: [
+        block(t("States, not flags", "حالات لا أعلام"), t("The order lifecycle is a list of explicit states in a Bloc. There are no booleans that can contradict each other.", "دورة الطلب قائمة حالات صريحة داخل Bloc. لا توجد قيم منطقية يمكن أن تتناقض.")),
+        block(t("Translations by feature", "ترجمات حسب الميزة"), t("Texts are split by feature, so adding a language stays a small change.", "النصوص مقسّمة حسب الميزة، فتبقى إضافة لغة تعديلاً صغيراً.")),
+      ],
+      results: [metric("4", languages), metric("5", orderStages), metric("2", t("Months to build", "شهران للبناء"))],
+      lessonsLearned: [
+        t("Four languages change the layout, not only the text. Line height and text length have to be planned from the first screen.", "أربع لغات تغيّر التصميم وليس النص فقط. ارتفاع السطر وطول النص يُخطَّط لهما من الشاشة الأولى."),
+        t("In a field app, the notification is the front door. It should open the job, not the home page.", "في التطبيق الميداني، الإشعار هو الباب الأمامي. يجب أن يفتح الطلب لا الصفحة الرئيسية."),
+      ],
+      screenshots: [],
+    },
+  },
+
+  // ── ShamFix ──────────────────────────────────────────────────────────
+  {
+    slug: "shamfix",
+    title: t("ShamFix", "شام فيكس"),
+    tagline: t("Home maintenance, graduation project", "صيانة منزلية، مشروع تخرج"),
+    description: t(
+      "Connects customers with maintenance technicians, with its own screens for each side. The customer photographs or describes the fault, and AI suggests the right service.",
+      "يربط العملاء بفنيي الصيانة، ولكل طرف شاشاته. يصوّر العميل العطل أو يصفه، فيقترح الذكاء الاصطناعي الخدمة المناسبة.",
+    ),
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "Clean Architecture", "Laravel API", "Stripe", "FCM", "AI APIs"],
+    metrics: [metric("2", t("Sides: customer and technician", "طرفان: عميل وفني")), metric("8", requestStatuses), metric("2", twoLanguages)],
+    icon: Wrench,
+    glow: "#2F9E58",
+    year: t("Jan 2026 – May 2026", "كانون الثاني 2026 – أيار 2026"),
+    role: t("Flutter Developer and team lead", "مطوّر Flutter وقائد الفريق"),
+    cover: shamfix.home,
+    keywords: ["ShamFix", "maintenance app Flutter", "AI fault diagnosis", "Stripe Flutter", "Laravel API Flutter"],
+    links: [{ kind: "video", href: "https://youtu.be/n836lOuQZqg" }],
+    caseStudy: {
+      overview: t(
+        "ShamFix was my graduation project in software engineering. The idea was mine, I led the team and I built everything in Flutter, for the customer and for the technician. A teammate built the Laravel API and the admin dashboard.",
+        "شام فيكس مشروع تخرجي في هندسة البرمجيات. كانت الفكرة فكرتي، وقدتُ الفريق، وبنيتُ كل ما هو Flutter، للعميل وللفني. وبنى زميلي واجهات Laravel ولوحة التحكم.",
+      ),
+      problem: t(
+        "Most people find a technician by asking around. They can't say what the fault is, they don't know the price in advance, and the technician arrives without the right information.",
+        "يجد معظم الناس الفني بالسؤال. لا يعرفون تسمية العطل، ولا يعرفون السعر مسبقاً، ويصل الفني دون المعلومات التي يحتاجها.",
+      ),
+      solution: t(
+        "The customer sends a photo or a short description, and the app suggests the service and fills in the request. The technician sends a price, the customer approves it, and any extra cost needs a second approval before payment.",
+        "يرسل العميل صورة أو وصفاً قصيراً، فيقترح التطبيق الخدمة ويعبّئ الطلب. يرسل الفني سعراً، فيوافق العميل عليه، وأي تكلفة إضافية تحتاج إلى موافقة ثانية قبل الدفع.",
+      ),
+      keyFeatures: [
+        block(t("Diagnosis from a photo or text", "تشخيص من صورة أو نص"), t("Photos go to an image model and text to a language model. Both return the service category.", "تذهب الصور إلى نموذج صور والنصوص إلى نموذج لغوي، وكلاهما يعيد نوع الخدمة.")),
+        block(t("Prices the customer approves", "أسعار يوافق عليها العميل"), t("No work starts before the estimate is accepted, and extra costs are approved separately.", "لا يبدأ العمل قبل قبول التقدير، والتكاليف الإضافية تُقبل على حدة.")),
+        block(t("Stripe and cash", "Stripe ونقداً"), t("Technicians have a wallet with commission, balance and withdrawal requests.", "للفني محفظة فيها العمولة والرصيد وطلبات السحب.")),
+        block(t("Requests by distance", "طلبات حسب المسافة"), t("A technician sets a work address and a maximum distance, and sees the requests inside it.", "يحدد الفني عنوان عمله وأقصى مسافة، فيرى الطلبات ضمنها.")),
+      ],
+      architecture: [
+        block(t("Eight request statuses", "ثماني حالات للطلب"), t("Pending, estimated, confirmed, processing, awaiting final approval and completed, plus rejected and cancelled.", "قيد الانتظار، مُسعَّر، مؤكد، قيد التنفيذ، بانتظار الموافقة النهائية، مكتمل، إضافة إلى مرفوض وملغى.")),
+        block(t("AI behind the API", "الذكاء الاصطناعي خلف الـ API"), t("The mobile side only talks to Laravel, which calls the AI services. Changing a model needs no app update.", "لا يتواصل الموبايل إلا مع Laravel، وهو من يستدعي خدمات الذكاء الاصطناعي. تغيير النموذج لا يحتاج إلى تحديث التطبيق.")),
+      ],
+      results: [
+        metric("2", t("Sides: customer and technician", "طرفان: عميل وفني")),
+        metric("8", requestStatuses),
+        metric("98.8%", t("Validation accuracy of the team's image model, 4 categories", "دقة نموذج الصور لدى الفريق عند التحقق، 4 فئات")),
+        metric("2", twoLanguages),
+      ],
+      lessonsLearned: [
+        t("Diagnosis works best as a suggestion the customer can change. It narrows the choice and doesn't make it.", "التشخيص ينجح أكثر كاقتراح يستطيع العميل تغييره. يضيّق الخيار ولا يتخذه بدلاً منه."),
+        t("Naming every status before writing code made it easy for the mobile and backend sides to agree.", "تسمية كل حالة قبل كتابة الكود سهّلت الاتفاق بين جهة الموبايل وجهة الخلفية."),
+      ],
+      screenshots: [shamfix.splash, shamfix.home, shamfix.map, shamfix.addons, shamfix.pay, shamfix.providerHome, shamfix.ledger],
+    },
+  },
+
+  // ── Wassi ────────────────────────────────────────────────────────────
   {
     slug: "food-delivery",
-    title: VAL_EN_AR("Wassi · Food Delivery", "وَصّي · توصيل الطعام"),
-    tagline: VAL_EN_AR("Nationwide platform · Syria–Germany team", "منصة على المستوى الوطني · فريق سوريا–ألمانيا"),
-    description: VAL_EN_AR(
-      "Customer-facing food delivery client for a nationwide operator, built with a distributed team spanning Syria and Germany. Single Flutter codebase covering restaurant discovery, customization, checkout, and live order tracking — built on Clean Architecture, Bloc, and Firestore.",
-      "تطبيق توصيل طعام موجَّه للعميل لمشغّل على المستوى الوطني، بُني مع فريق موزّع بين سوريا وألمانيا. قاعدة كود Flutter واحدة تغطّي استكشاف المطاعم والتخصيص والدفع وتتبّع الطلب الحيّ — مبنيّة على Clean Architecture وBloc وFirestore.",
+    title: t("Wassi", "وصّي"),
+    tagline: t("Food delivery for Syria, client project", "توصيل طعام في سوريا، مشروع لعميل"),
+    description: t(
+      "A food delivery app planned for every province in Syria, built from Figma designs with a Syrian team based in Germany.",
+      "تطبيق توصيل طعام مخطط لكل المحافظات السورية، بُني من تصاميم Figma مع فريق سوري مقيم في ألمانيا.",
     ),
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "Clean Architecture",
-      "Firestore",
-      "REST APIs",
-      "GoRouter",
-      "GetIt",
-      "Hive",
-    ],
-    metrics: [
-      { label: VAL_EN_AR("Team", "الفريق"), value: VAL_EN_AR("Syria + Germany", "سوريا + ألمانيا") },
-      { label: VAL_EN_AR("Platforms", "المنصّات"), value: VAL_EN_AR("iOS + Android", "iOS + Android") },
-      { label: VAL_EN_AR("Architecture", "البنية"), value: VAL_EN_AR("Clean + Bloc", "Clean + Bloc") },
-    ],
+    stack: ["Flutter", "Dart", "BLoC / Cubit", "Clean Architecture", "GoRouter", "GetIt", "Cloud Firestore", "Firebase Auth", "sqflite"],
+    metrics: [metric("3", t("Sides: customer, restaurant, admin", "جهات: العميل والمطعم والإدارة")), metric("7", monthsOfWork), metric("1", oneCodebase)],
     icon: UtensilsCrossed,
-    accent: "from-primary/20 to-transparent",
-    year: VAL_EN_AR("Aug 2025 — Feb 2026", "آب 2025 — شباط 2026"),
-    role: VAL_EN_AR("Flutter Engineer · Distributed team", "مهندس Flutter · فريق موزّع"),
-    cover: {
-      src: "/images/projects/food-delivery/wassi_home1.png",
-      alt: VAL_EN_AR("Wassi food delivery home screen", "الشاشة الرئيسية لتطبيق وَصّي"),
-      title: VAL_EN_AR("Home", "الرئيسية"),
-      caption: VAL_EN_AR("Restaurant discovery with cuisine and distance filters.", "استكشاف المطاعم مع مرشّحات المطبخ والمسافة."),
-    },
-    keywords: [
-      "Flutter food delivery app",
-      "Clean Architecture Flutter",
-      "Bloc Firestore Flutter",
-      "Distributed team Flutter project",
-      "Wassi delivery app",
-    ],
+    glow: "#D23B3B",
+    year: t("Aug 2025 – Feb 2026", "آب 2025 – شباط 2026"),
+    role: t("Flutter Developer, remote team", "مطوّر Flutter ضمن فريق عن بُعد"),
+    cover: wassi.home,
+    keywords: ["Wassi", "food delivery Flutter", "Cloud Firestore Flutter", "remote Flutter team"],
+    links: [],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "Wassi is a nationwide food delivery client built for a regional operator by a distributed team spanning Syria and Germany. I joined as a Flutter engineer responsible for the catalog, cart, customization, and checkout flows on a single codebase shipped to iOS and Android. The codebase uses Clean Architecture, Bloc, Firestore, GoRouter, and GetIt — chosen to make parallel work across time zones reliable.",
-        "وَصّي تطبيق توصيل طعام على مستوى وطني بُني لمشغّل إقليمي عبر فريق موزّع بين سوريا وألمانيا. انضممت كمهندس Flutter مسؤول عن تدفقات الفهرس والسلة والتخصيص والدفع على قاعدة كود واحدة تُطلَق على iOS وAndroid. تستخدم القاعدة Clean Architecture وBloc وFirestore وGoRouter وGetIt — اختيرت لجعل العمل المتوازي عبر المناطق الزمنية موثوقاً.",
+      overview: t(
+        "Wassi is a food delivery app for the Syrian market. I worked on it remotely for seven months with a Syrian team based in Germany, turning the Figma designs into a working Flutter app.",
+        "وصّي تطبيق توصيل طعام للسوق السورية. عملتُ عليه عن بُعد سبعة أشهر مع فريق سوري مقيم في ألمانيا، وحوّلتُ تصاميم Figma إلى تطبيق Flutter يعمل.",
       ),
-      problem: VAL_EN_AR(
-        "Build a customer-facing food delivery client for a nationwide operator under a tight scope, with a team distributed across two countries and time zones. The product needed feature parity across iOS and Android, an aligned UX, and a codebase that lets multiple engineers ship in parallel without breaking each other's work.",
-        "بناء تطبيق توصيل طعام موجَّه للعميل لمشغّل على مستوى وطني، ضمن نطاق ضيّق، مع فريق موزّع عبر بلدَين ومنطقتَين زمنيتَين. احتاج المنتج إلى تكافؤ ميزات بين iOS وAndroid، وتجربة استخدام متوافقة، وقاعدة كود تتيح لعدّة مهندسين الإطلاق بالتوازي دون تعطيل عمل بعضهم بعضاً.",
+      problem: t(
+        "One app had to serve three sides: the customer who orders, the restaurant that manages its menu and hours, and the admin who adds restaurants. The team worked remotely and needed to move without blocking each other.",
+        "كان على تطبيق واحد أن يخدم ثلاث جهات: العميل الذي يطلب، والمطعم الذي يدير قائمته ومواعيده، والإدارة التي تضيف المطاعم. وكان الفريق يعمل عن بُعد ويحتاج إلى أن يتقدم كل فرد دون أن يعطّل غيره.",
       ),
-      solution: VAL_EN_AR(
-        "A single Flutter codebase organized around Clean Architecture and Bloc — every major flow (catalog, restaurant, cart, customization, checkout, tracking) is its own feature module with explicit boundaries. Firestore handles live order tracking and restaurant state; REST handles business operations. Distributed work flowed through small, well-defined interfaces between modules.",
-        "قاعدة كود Flutter واحدة مُنظَّمة حول Clean Architecture وBloc — كل تدفق رئيسي (الفهرس، المطعم، السلة، التخصيص، الدفع، التتبّع) وحدةُ ميزة خاصّة بحدود صريحة. يتولّى Firestore تتبّع الطلب الحيّ وحالة المطعم؛ ويتولّى REST عمليات الأعمال. تدفّق العمل الموزّع عبر واجهات صغيرة محدَّدة جيداً بين الوحدات.",
+      solution: t(
+        "Each part of the app is its own feature with its own data, domain and presentation, and the role decides which screens open. Firestore holds restaurants, meals, carts and orders. Addresses are picked on a map and kept on the device too.",
+        "كل جزء من التطبيق ميزة مستقلة لها data وdomain وpresentation، والدور يحدد الشاشات التي تُفتح. يحفظ Firestore المطاعم والوجبات والسلال والطلبات. ويُختار العنوان على الخريطة ويُحفظ على الجهاز أيضاً.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("Restaurant discovery", "استكشاف المطاعم"),
-          body: VAL_EN_AR(
-            "Browse and filter by cuisine, distance, and rating. Per-restaurant menu and signature items.",
-            "تصفّح ومرشّحات حسب المطبخ والمسافة والتقييم. قائمة طعام لكل مطعم وأطباق مميّزة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Meal customization", "تخصيص الوجبة"),
-          body: VAL_EN_AR(
-            "Add-ons, sizes, and modifiers per item, with a cart that survives cold starts and connectivity drops.",
-            "إضافات وأحجام وتعديلات لكل صنف، مع سلّة تصمد أمام إعادة التشغيل وفقدان الاتصال.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Live order tracking", "تتبّع الطلب الحيّ"),
-          body: VAL_EN_AR(
-            "Order state streams from Firestore from acceptance through delivery — no manual refresh.",
-            "تتدفّق حالة الطلب من Firestore من القبول حتى التسليم — دون أي تحديث يدوي.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Persistent cart", "سلّة ثابتة"),
-          body: VAL_EN_AR(
-            "Hive-backed local cart that survives app restarts and reconciles with the latest menu on resume.",
-            "سلّة محلّية مدعومة بـ Hive تصمد أمام إعادة تشغيل التطبيق، وتتزامن مع أحدث قائمة عند الاستئناف.",
-          ),
-        },
+        block(t("Ordering", "الطلب"), t("Restaurants, meals with extras, favourites, a cart and the list of orders.", "المطاعم والوجبات مع الإضافات والمفضلة والسلة وقائمة الطلبات.")),
+        block(t("Restaurant side", "جهة المطعم"), t("Meals, opening hours, delivery distance and incoming orders.", "الوجبات وأوقات العمل ومسافة التوصيل والطلبات الواردة.")),
+        block(t("Admin side", "جهة الإدارة"), t("Adding restaurants and editing their details from the same app.", "إضافة المطاعم وتعديل بياناتها من التطبيق نفسه.")),
+        block(t("Addresses on a map", "عناوين على الخريطة"), t("Customers and restaurants both pin their location.", "يحدد العميل والمطعم موقعهما على الخريطة.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Feature modules, Bloc per flow", "وحدات ميزات، Bloc لكل تدفق"),
-          body: VAL_EN_AR(
-            "Each major flow is isolated in its own module with its own Bloc. That kept the team's parallel work clean across two countries.",
-            "كل تدفق رئيسي معزول في وحدته الخاصة مع Bloc خاص به. أبقى ذلك العمل المتوازي للفريق نظيفاً عبر بلدَين.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Clean Architecture", "Clean Architecture"),
-          body: VAL_EN_AR(
-            "Strict domain / data / presentation split per feature. The interface layer between Firestore and REST sits behind a single repository per feature.",
-            "فصل صارم بين الـ domain والـ data والعرض لكل ميزة. طبقة الواجهة بين Firestore وREST تجلس خلف repository واحد لكل ميزة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Cart reconciliation", "تسوية السلّة"),
-          body: VAL_EN_AR(
-            "Hive persists the cart locally. On resume the cart reconciles against the latest restaurant menu so price changes propagate without losing items.",
-            "يحفظ Hive السلّة محلياً. عند الاستئناف تتزامن السلّة مع أحدث قائمة طعام للمطعم لتنتشر تغييرات الأسعار دون فقدان الأصناف.",
-          ),
-        },
+        block(t("Interfaces around Firebase", "واجهات حول Firebase"), t("Auth, database and file storage sit behind interfaces, so features don't depend on Firebase directly.", "المصادقة وقاعدة البيانات وتخزين الملفات خلف واجهات، فلا تعتمد الميزات على Firebase مباشرة.")),
+        block(t("Features as units of work", "الميزة كوحدة عمل"), t("One developer can finish a feature from screen to data without touching another's files.", "يستطيع مطوّر واحد إنهاء ميزة من الشاشة إلى البيانات دون لمس ملفات غيره.")),
       ],
-      results: [
-        { label: VAL_EN_AR("Team", "الفريق"), value: VAL_EN_AR("Distributed", "موزّع") },
-        { label: VAL_EN_AR("Platforms", "المنصّات"), value: VAL_EN_AR("iOS + Android", "iOS + Android") },
-        { label: VAL_EN_AR("Cart", "السلّة"), value: VAL_EN_AR("Persistent", "ثابتة") },
-      ],
+      results: [metric("3", t("Sides in one app", "جهات في تطبيق واحد")), metric("7", monthsOfWork), metric("1", oneCodebase)],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Small, well-defined module interfaces are the single biggest enabler for async distributed work — they make code review a local activity, not a global one.",
-          "الواجهات الصغيرة المحدَّدة جيداً للوحدات هي أكبر مُمكِّن للعمل الموزّع غير المتزامن — تجعل مراجعة الكود نشاطاً محلياً لا عالمياً.",
-        ),
-        VAL_EN_AR(
-          "A cart that persists across restarts and reconciles cleanly against the current menu removes an entire class of checkout bugs.",
-          "سلّة تصمد عبر إعادة التشغيل وتتزامن بنظافة مع القائمة الحالية تُلغي فئةً كاملة من أعطال الدفع.",
-        ),
+        t("Small, clear module boundaries are what make remote work possible. They keep code review local.", "حدود الوحدات الصغيرة والواضحة هي ما يجعل العمل عن بُعد ممكناً. تُبقي مراجعة الكود محصورة."),
       ],
-      screenshots: [
-        {
-          src: "/images/projects/food-delivery/wassi_home1.png",
-          alt: VAL_EN_AR("Wassi home screen with restaurant discovery", "الشاشة الرئيسية لـ وَصّي مع استكشاف المطاعم"),
-          title: VAL_EN_AR("Home", "الرئيسية"),
-          caption: VAL_EN_AR("Restaurant discovery with cuisine and distance filters.", "استكشاف المطاعم مع مرشّحات المطبخ والمسافة."),
-        },
-        {
-          src: "/images/projects/food-delivery/wassi_restaurant_home_page1.png",
-          alt: VAL_EN_AR("Wassi restaurant detail page", "صفحة تفاصيل المطعم في وَصّي"),
-          title: VAL_EN_AR("Restaurant", "المطعم"),
-          caption: VAL_EN_AR("Restaurant detail with menu, hours, and signature items.", "تفاصيل المطعم مع القائمة والمواعيد والأطباق المميّزة."),
-        },
-        {
-          src: "/images/projects/food-delivery/wassi_addons_to_meal1.png",
-          alt: VAL_EN_AR("Wassi meal customization with add-ons", "تخصيص الوجبة بالإضافات في وَصّي"),
-          title: VAL_EN_AR("Customize", "تخصيص"),
-          caption: VAL_EN_AR("Add-ons, sizes, and modifiers per item.", "إضافات وأحجام وتعديلات لكل صنف."),
-        },
-        {
-          src: "/images/projects/food-delivery/wassi_restaurant_orders1.png",
-          alt: VAL_EN_AR("Wassi orders list grouped by restaurant", "قائمة الطلبات في وَصّي مُجمَّعة حسب المطعم"),
-          title: VAL_EN_AR("Orders", "الطلبات"),
-          caption: VAL_EN_AR("Active and past orders, grouped by restaurant.", "الطلبات النشطة والسابقة، مُجمَّعة حسب المطعم."),
-        },
-        {
-          src: "/images/projects/food-delivery/wassi_complete_order1.png",
-          alt: VAL_EN_AR("Wassi order completion screen", "شاشة إكمال الطلب في وَصّي"),
-          title: VAL_EN_AR("Confirmation", "التأكيد"),
-          caption: VAL_EN_AR("Checkout confirmation with live tracking handoff.", "تأكيد الدفع مع تمرير التتبّع الحيّ."),
-        },
-      ],
+      screenshots: [wassi.home, wassi.restaurant, wassi.meal, wassi.orders, wassi.complete],
     },
   },
 
-  // ────────────────────────────────────────────────────────────────────────
-  // 4. SHIFA — hospital operating room scheduling
-  // ────────────────────────────────────────────────────────────────────────
+  // ── Shifa ────────────────────────────────────────────────────────────
   {
     slug: "shifa-or-scheduling",
-    title: VAL_EN_AR("Shifa — Hospital Operating Room Scheduling App", "شفاء — تطبيق جدولة غرف العمليات"),
-    tagline: VAL_EN_AR("Healthcare · Hospital Operations", "الرعاية الصحية · عمليات المستشفى"),
-    description: VAL_EN_AR(
-      "Flutter mobile app for a hospital operating-room scheduling platform, with three role-based experiences — Admin, Coordinator, and Surgeon — covering the full surgery scheduling workflow. Built with Bloc (MVVM) and Sanctum-based authentication, consuming a Laravel REST API to reflect real-time schedule updates and delay re-optimization.",
-      "تطبيق Flutter لمنصّة جدولة غرف عمليات في مستشفى، بثلاث تجارب حسب الدور — الإدارة، المنسّق، والجرّاح — تغطّي تدفّق جدولة العمليات بالكامل. مبنيّ بـ Bloc (بنمط MVVM) ومصادقة قائمة على Sanctum، ويتكامل مع REST API مبني بـ Laravel لعكس تحديثات الجدول الفعليّة وإعادة الجدولة عند التأخير.",
+    title: t("Shifa", "شفاء"),
+    tagline: t("Operating room scheduling, client project", "جدولة غرف العمليات، مشروع لعميل"),
+    description: t(
+      "A mobile app for planning a hospital's operating rooms, with separate screens for the admin, the coordinator and the surgeon.",
+      "تطبيق موبايل لتنظيم غرف العمليات في مستشفى، بشاشات منفصلة للإدارة والمنسّق والجرّاح.",
     ),
-    stack: [
-      "Flutter",
-      "Dart",
-      "Bloc",
-      "REST APIs",
-      "Sanctum",
-      "GoRouter",
-      "GetIt",
-    ],
-    metrics: [
-      { label: VAL_EN_AR("Roles", "الأدوار"), value: VAL_EN_AR("3 experiences", "3 تجارب") },
-      { label: VAL_EN_AR("Updates", "التحديثات"), value: VAL_EN_AR("Real-time", "فعليّة") },
-      { label: VAL_EN_AR("State", "الحالة"), value: VAL_EN_AR("Bloc (MVVM)", "Bloc (MVVM)") },
-    ],
+    stack: ["Flutter", "Dart", "BLoC", "MVVM", "GoRouter", "Dio", "Laravel API", "Sanctum"],
+    metrics: [metric("3", t("Roles", "أدوار")), metric("2", twoLanguages), metric("6", monthsOfWork)],
     icon: Stethoscope,
-    accent: "from-accent/15 to-transparent",
-    year: VAL_EN_AR("Oct 2024 — Mar 2025", "تشرين الأول 2024 — آذار 2025"),
-    role: VAL_EN_AR("Flutter Developer (Client Project)", "مطوّر Flutter (مشروع عميل)"),
-    cover: {
-      src: "/images/projects/Shifa_image/Doctor_appointment_operations.jpg",
-      alt: VAL_EN_AR("Shifa surgery schedule screen", "شاشة جدول العمليات في شفاء"),
-      title: VAL_EN_AR("Schedule", "الجدول"),
-      caption: VAL_EN_AR("Today's operating room schedule, reflecting live status per case.", "جدول غرف العمليات لليوم، يعكس حالة كل حالة فعليّاً."),
-    },
-    keywords: [
-      "Flutter healthcare app",
-      "Operating room scheduling app",
-      "Hospital scheduling Flutter",
-      "Bloc MVVM Flutter",
-      "Sanctum authentication Flutter",
-    ],
+    glow: "#1E8E7E",
+    year: t("Oct 2024 – Mar 2025", "تشرين الأول 2024 – آذار 2025"),
+    role: flutterDeveloper,
+    cover: shifa.schedule,
+    keywords: ["Shifa app", "operating room scheduling", "healthcare Flutter app", "BLoC MVVM Flutter", "Laravel Sanctum Flutter"],
+    links: [{ kind: "github", href: "https://github.com/MhdAbdAlomari/shifa-app" }],
     caseStudy: {
-      overview: VAL_EN_AR(
-        "A Flutter mobile app built for a hospital operating-room scheduling platform, as a client project. Three distinct role-based experiences — Admin, Coordinator, and Surgeon — each surface the parts of the surgery schedule relevant to that role, consuming a Laravel REST API with Sanctum-based authentication on the client side. The app reflects backend-driven scheduling logic in real time, including conflict-free room/surgeon assignment and delay-triggered re-optimization.",
-        "تطبيق Flutter مبنيّ لمنصّة جدولة غرف عمليات في مستشفى، كمشروع عميل. ثلاث تجارب مختلفة حسب الدور — الإدارة، المنسّق، والجرّاح — تُظهر كلٌّ منها الأجزاء المتعلّقة بدورها من جدول العمليات، وتتكامل مع REST API مبني بـ Laravel مع مصادقة قائمة على Sanctum على مستوى العميل. يعكس التطبيق منطق الجدولة القادم من الخلفية فعليّاً، بما في ذلك تخصيص الغرفة/الجرّاح دون تعارض وإعادة الجدولة عند التأخير.",
+      overview: t(
+        "Shifa schedules a hospital's operating rooms. I built the Flutter app as a client project. It works with a Laravel API that assigns rooms and surgeons and plans again when an operation runs late.",
+        "شفاء نظام لجدولة غرف العمليات في مستشفى. بنيتُ تطبيق Flutter كمشروع لعميل، وهو يعمل مع Laravel API يوزع الغرف والجرّاحين ويعيد التخطيط عندما تتأخر عملية.",
       ),
-      problem: VAL_EN_AR(
-        "Operating room scheduling is a hard constraint problem in a high-stakes environment: a room, a surgeon, and a time slot all have to line up with zero double-booking, and a delay in one surgery cascades into every case scheduled after it. On the mobile side, that meant three very different users — an admin managing the whole schedule, a coordinator handling day-to-day conflicts and delay requests, and a surgeon who mainly needs to see their own upcoming cases — all needed a UI that stayed accurate and easy to read as the backend's schedule shifted underneath them.",
-        "جدولة غرف العمليات مسألة قيود صعبة في بيئة عالية الحساسية: يجب أن تتطابق الغرفة والجرّاح والوقت دون أي ازدواج حجز، وأي تأخير في عملية واحدة ينعكس على كل حالة مجدولة بعدها. على مستوى الموبايل، هذا يعني ثلاثة مستخدمين مختلفين تماماً — إداري يدير الجدول بالكامل، منسّق يتعامل مع التعارضات اليومية وطلبات التأخير، وجرّاح يحتاج بشكل أساسي لرؤية حالاته القادمة — وجميعهم يحتاجون واجهة تبقى دقيقة وسهلة القراءة مع تغيّر الجدول من الخلفية.",
+      problem: t(
+        "A room, a surgeon and a time have to match with no double booking, and one late operation moves every case after it. The admin, the coordinator and the surgeon each need a different view of that same schedule.",
+        "يجب أن تتوافق الغرفة والجرّاح والوقت دون أي تعارض، وتأخر عملية واحدة يزيح كل ما بعدها. ويحتاج كل من الإدارة والمنسّق والجرّاح إلى رؤية مختلفة للجدول نفسه.",
       ),
-      solution: VAL_EN_AR(
-        "I built the Flutter mobile app end-to-end: three role-scoped UI flows (Admin, Coordinator, Surgeon) sharing a single codebase, each with its own navigation and permitted actions. State is managed with Bloc following an MVVM-style organization, with a repository layer that talks to the Laravel REST API so screens never touch HTTP directly. Authentication uses Sanctum tokens on the client side, and the schedule views, surgery details, and delay-request screens all reflect the backend's real-time conflict-free scheduling and re-optimization logic. The UI is fully bilingual — Arabic and English — with a mirrored right-to-left layout, not just translated strings.",
-        "بنيت تطبيق Flutter من الألف إلى الياء: ثلاثة تدفّقات واجهة مخصّصة حسب الدور (الإدارة، المنسّق، الجرّاح) تشترك بقاعدة كود واحدة، ولكل منها تنقّلها وإجراءاتها المسموحة الخاصة. تُدار الحالة عبر Bloc بتنظيم على نمط MVVM، مع طبقة repository تتواصل مع REST API المبني بـ Laravel كي لا تلمس الشاشات HTTP مباشرة. تستخدم المصادقة رموز Sanctum على مستوى العميل، وتعكس شاشات الجدول وتفاصيل العملية وطلبات التأخير منطق الجدولة الفعلي الخالي من التعارض وإعادة التحسين القادم من الخلفية. الواجهة ثنائية اللغة بالكامل — عربي وإنجليزي — بتخطيط من اليمين لليسار معكوس فعلياً، وليس فقط نصوصاً مترجمة.",
+      solution: t(
+        "One app with three sets of screens. Each role sees only what it can act on. A coordinator or surgeon can report a delay with a reason and a new end time, then review the room changes the system suggests.",
+        "تطبيق واحد بثلاث مجموعات من الشاشات، ويرى كل دور ما يستطيع التصرف به فقط. يستطيع المنسّق أو الجرّاح الإبلاغ عن تأخير مع السبب ووقت الانتهاء الجديد، ثم مراجعة تبديلات الغرف التي يقترحها النظام.",
       ),
       keyFeatures: [
-        {
-          title: VAL_EN_AR("Role-based experiences", "تجارب حسب الدور"),
-          body: VAL_EN_AR(
-            "Distinct Admin, Coordinator, and Surgeon UIs and permissions within a single Flutter app.",
-            "واجهات وصلاحيات مختلفة للإدارة والمنسّق والجرّاح ضمن تطبيق Flutter واحد.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Real-time schedule views", "عرض جدول فعليّ"),
-          body: VAL_EN_AR(
-            "Surgery schedule, room assignments, and status all reflect backend-driven conflict-free scheduling as it updates.",
-            "جدول العمليات وتخصيص الغرف والحالة كلّها تعكس الجدولة الخالية من التعارض القادمة من الخلفية فور تحديثها.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Delay request flow", "تدفّق طلب التأخير"),
-          body: VAL_EN_AR(
-            "Coordinators and surgeons can submit a delay with a reason and new expected end time, and see whether it was auto-approved or needs review.",
-            "يمكن للمنسّقين والجرّاحين تقديم طلب تأخير مع سبب ووقت انتهاء متوقّع جديد، ومعرفة ما إذا تمّت الموافقة عليه تلقائياً أو يحتاج مراجعة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Sanctum-based authentication", "مصادقة قائمة على Sanctum"),
-          body: VAL_EN_AR(
-            "Secure, token-based login matched to each role's permissions on the backend.",
-            "تسجيل دخول آمن قائم على الرموز، متوافق مع صلاحيات كل دور على الخلفية.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Bilingual, RTL-first UI", "واجهة ثنائية اللغة مع دعم كامل لليمين-لليسار"),
-          body: VAL_EN_AR(
-            "Arabic and English throughout, with a fully mirrored right-to-left layout, not just translated strings.",
-            "عربي وإنجليزي في كل مكان، مع تخطيط معكوس بالكامل من اليمين لليسار، وليس فقط نصوصاً مترجمة.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Debugging & polish across the build cycle", "تصحيح الأخطاء والتحسين طوال دورة البناء"),
-          body: VAL_EN_AR(
-            "Navigation, edge cases, and UI bugs handled throughout the app's development cycle to get it ready for real device use.",
-            "معالجة التنقّل والحالات الحدّية وأخطاء الواجهة طوال دورة تطوير التطبيق لتجهيزه للاستخدام على أجهزة فعلية.",
-          ),
-        },
+        block(t("Screens by role", "شاشات حسب الدور"), t("Admin, coordinator and surgeon have their own navigation and permissions.", "للإدارة والمنسّق والجرّاح تنقّل وصلاحيات خاصة بكل منهم.")),
+        block(t("Delay requests", "طلبات التأخير"), t("A delay is sent with a reason, and the app shows whether it was approved or needs review.", "يُرسل التأخير مع سببه، ويعرض التطبيق هل قُبل أم يحتاج إلى مراجعة.")),
+        block(t("Schedule", "الجدول"), t("The day's operations with room, surgeon, and planned and actual times.", "عمليات اليوم مع الغرفة والجرّاح والوقت المخطط والفعلي.")),
+        block(t("Arabic and English", "العربية والإنجليزية"), t("Both languages, with the layout mirrored for Arabic.", "اللغتان معاً، مع عكس التصميم للعربية.")),
       ],
       architecture: [
-        {
-          title: VAL_EN_AR("Role-based UI on one codebase", "واجهة حسب الدور على قاعدة كود واحدة"),
-          body: VAL_EN_AR(
-            "Admin, Coordinator, and Surgeon each get distinct navigation and screens gated by role, without duplicating the app.",
-            "يحصل كلّ من الإدارة والمنسّق والجرّاح على تنقّل وشاشات مختلفة مقيّدة بالدور، دون تكرار التطبيق.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Bloc per feature (MVVM)", "Bloc لكل ميزة (MVVM)"),
-          body: VAL_EN_AR(
-            "Scheduling, surgery details, and delay requests are each their own Bloc — testable in isolation and scoped to what each role can see or do.",
-            "الجدولة وتفاصيل العملية وطلبات التأخير، لكلٍّ منها Bloc خاص — قابلٌ للاختبار بمعزل ومحدود بما يمكن لكل دور رؤيته أو فعله.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("REST repository layer", "طبقة repository فوق REST"),
-          body: VAL_EN_AR(
-            "All network access goes through repository interfaces backed by the Laravel API; the Blocs never touch HTTP directly.",
-            "كل وصول للشبكة يمرّ عبر واجهات repository مدعومة بـ API الخاص بـ Laravel؛ لا تلمس الـ Blocs بروتوكول HTTP أبداً.",
-          ),
-        },
-        {
-          title: VAL_EN_AR("Sanctum-based auth (client)", "مصادقة قائمة على Sanctum (العميل)"),
-          body: VAL_EN_AR(
-            "Token-based authentication and session handling on the Flutter side, matched to the backend's role permissions.",
-            "مصادقة قائمة على الرموز وإدارة الجلسة على مستوى Flutter، متوافقة مع صلاحيات الأدوار على الخلفية.",
-          ),
-        },
+        block(t("BLoC in an MVVM structure", "BLoC ببنية MVVM"), t("Scheduling, operation details and delays each have their own Bloc.", "للجدولة وتفاصيل العملية والتأخيرات Bloc خاص بكل منها.")),
+        block(t("Repositories over REST", "Repositories فوق REST"), t("Screens and Blocs never touch HTTP. The repository does, with a Sanctum token.", "لا تلمس الشاشات ولا الـ Blocs بروتوكول HTTP. يتولى ذلك الـ repository باستخدام رمز Sanctum.")),
       ],
-      results: [
-        { label: VAL_EN_AR("Roles", "الأدوار"), value: VAL_EN_AR("Admin, Coordinator, Surgeon", "الإدارة، المنسّق، الجرّاح") },
-        { label: VAL_EN_AR("Schedule updates", "تحديثات الجدول"), value: VAL_EN_AR("Real-time", "فعليّة") },
-        { label: VAL_EN_AR("State management", "إدارة الحالة"), value: VAL_EN_AR("Bloc (MVVM)", "Bloc (MVVM)") },
-        { label: VAL_EN_AR("Language support", "دعم اللغة"), value: VAL_EN_AR("Arabic/English RTL", "عربي/إنجليزي RTL") },
-      ],
+      results: [metric("3", t("Roles in one app", "أدوار في تطبيق واحد")), metric("2", twoLanguages), metric("6", monthsOfWork)],
       lessonsLearned: [
-        VAL_EN_AR(
-          "Building three role-based experiences in one codebase pays off when navigation and permissions are gated cleanly at the Bloc/router level instead of scattered through the UI as conditionals.",
-          "بناء ثلاث تجارب حسب الدور في قاعدة كود واحدة يُثمر عندما يكون التنقّل والصلاحيات مقيّدين بوضوح على مستوى Bloc/الموجّه بدلاً من تشتّتهما كشروط عبر الواجهة.",
-        ),
-        VAL_EN_AR(
-          "A strict repository layer between Blocs and HTTP made it much easier to keep the UI in sync when the backend's schedule changed for reasons outside the app (another user's action, an auto-reoptimization).",
-          "طبقة repository صارمة بين الـ Blocs وHTTP سهّلت كثيراً إبقاء الواجهة متزامنة عندما يتغيّر جدول الخلفية لأسباب خارج التطبيق (إجراء مستخدم آخر، إعادة تحسين تلقائية).",
-        ),
-        VAL_EN_AR(
-          "Real bilingual support means mirroring layout and interaction direction, not just swapping strings — RTL edge cases only show up once you actually use the app right-to-left end to end.",
-          "الدعم الثنائي اللغة الحقيقي يعني عكس التخطيط واتجاه التفاعل، وليس فقط تبديل النصوص — حالات RTL الحدّية تظهر فقط عند استخدام التطبيق فعلياً من اليمين لليسار من البداية للنهاية.",
-        ),
+        t("Permissions belong in the router and the Bloc. Once they spread through the widgets as conditions, nobody can check them.", "مكان الصلاحيات هو الموجّه والـ Bloc. إذا انتشرت كشروط داخل الواجهات فلن يستطيع أحد التحقق منها."),
+        t("Right-to-left problems only show when you use the whole app in Arabic, from start to end.", "مشاكل الاتجاه العربي لا تظهر إلا عندما تستخدم التطبيق كاملاً بالعربية من أوله إلى آخره."),
       ],
-      screenshots: [
-        {
-          src: "/images/projects/Shifa_image/Splash.jpg",
-          alt: VAL_EN_AR("Shifa splash screen", "شاشة البدء لتطبيق شفاء"),
-          title: VAL_EN_AR("Splash", "شاشة البدء"),
-          caption: VAL_EN_AR("App launch screen.", "شاشة إطلاق التطبيق."),
-        },
-        {
-          src: "/images/projects/Shifa_image/management.jpg",
-          alt: VAL_EN_AR("Shifa admin management dashboard", "لوحة إدارة شفاء"),
-          title: VAL_EN_AR("Admin dashboard", "لوحة الإدارة"),
-          caption: VAL_EN_AR("Admin management view — rooms, staff, patients, and operation types.", "شاشة إدارة الإدارة — الغرف، الطاقم، المرضى، وأنواع العمليات."),
-        },
-        {
-          src: "/images/projects/Shifa_image/Doctor_appointment_operations.jpg",
-          alt: VAL_EN_AR("Shifa surgery schedule view", "شاشة جدول العمليات في شفاء"),
-          title: VAL_EN_AR("Surgery schedule", "جدول العمليات"),
-          caption: VAL_EN_AR("Role-based surgery schedule view with live case status.", "عرض جدول العمليات حسب الدور مع حالة الحالات فعليّاً."),
-        },
-        {
-          src: "/images/projects/Shifa_image/Doctor_appointment_operations_Details.jpg",
-          alt: VAL_EN_AR("Shifa surgery details screen", "شاشة تفاصيل العملية في شفاء"),
-          title: VAL_EN_AR("Surgery details", "تفاصيل العملية"),
-          caption: VAL_EN_AR("Surgery details — procedure, room, scheduled and actual timing.", "تفاصيل العملية — الإجراء، الغرفة، التوقيت المجدول والفعلي."),
-        },
-        {
-          src: "/images/projects/Shifa_image/add_new_operation.jpg",
-          alt: VAL_EN_AR("Shifa new operation scheduling screen", "شاشة جدولة عملية جديدة في شفاء"),
-          title: VAL_EN_AR("Schedule a case", "جدولة حالة"),
-          caption: VAL_EN_AR("Scheduling a new case with patient, surgeon, and operation type.", "جدولة حالة جديدة مع المريض والجرّاح ونوع العملية."),
-        },
-        {
-          src: "/images/projects/Shifa_image/delays_operation_screen.jpg",
-          alt: VAL_EN_AR("Shifa delay resolution screen", "شاشة معالجة التأخيرات في شفاء"),
-          title: VAL_EN_AR("Delay requests", "طلبات التأخير"),
-          caption: VAL_EN_AR("Reviewing auto-suggested room changes triggered by a schedule delay.", "مراجعة اقتراحات تغيير الغرفة التلقائية الناتجة عن تأخير في الجدول."),
-        },
-      ],
+      screenshots: [shifa.splash, shifa.admin, shifa.schedule, shifa.details, shifa.add, shifa.delays],
     },
   },
 ];
-
-// Canonical display order across the home page, listings, and case-study navigation.
-export const PROJECT_ORDER: readonly string[] = [
-  "ashafaq-car-wash",
-  "shamfix",
-  "food-delivery",
-  "ashafaq-worker",
-  "ashafaq-branch",
-  "shifa-or-scheduling",
-];
-
-export const projects: Project[] = [...projectsRaw].sort((a, b) => {
-  const ai = PROJECT_ORDER.indexOf(a.slug);
-  const bi = PROJECT_ORDER.indexOf(b.slug);
-  return (ai === -1 ? Number.MAX_SAFE_INTEGER : ai) - (bi === -1 ? Number.MAX_SAFE_INTEGER : bi);
-});
 
 export function getProject(slug: string): Project | undefined {
   return projects.find((p) => p.slug === slug);
 }
-
-export type SkillGroup = {
-  title: LS;
-  icon: LucideIcon;
-  skills: string[];
-};
-
-export const skillGroups: SkillGroup[] = [
-  {
-    title: VAL_EN_AR("Mobile · Flutter", "الموبايل · Flutter"),
-    icon: Smartphone,
-    skills: [
-      "Flutter",
-      "Dart",
-      "Bloc / Cubit",
-      "Clean Architecture",
-      "GoRouter",
-      "GetIt",
-      "Hive",
-      "Sqflite",
-      "Lottie",
-    ],
-  },
-  {
-    title: VAL_EN_AR("Backend & Services", "الخلفية والخدمات"),
-    icon: Cloud,
-    skills: [
-      "Firebase",
-      "Cloud Firestore",
-      "Laravel API",
-      "REST APIs",
-      "FCM",
-      "Stripe",
-      "Authentication",
-    ],
-  },
-  {
-    title: VAL_EN_AR("Engineering & Tools", "الهندسة والأدوات"),
-    icon: Code2,
-    skills: [
-      "Git / GitHub",
-      "CI basics",
-      "Figma → Code",
-      "App Store / Play Console",
-      "Crashlytics",
-      "Analytics",
-    ],
-  },
-];
-
-export type Experience = {
-  company: LS;
-  role: LS;
-  period: LS;
-  location: LS;
-  highlights: LS[];
-};
-
-export const experiences: Experience[] = [
-  {
-    company: VAL_EN_AR("Al Shafaq Company", "شركة الشفق"),
-    role: VAL_EN_AR("Flutter Developer", "مطوّر Flutter"),
-    period: VAL_EN_AR("2025 — Present", "2025 — حتى الآن"),
-    location: VAL_EN_AR("Saudi Arabia · Remote", "المملكة العربية السعودية · عن بُعد"),
-    highlights: [
-      VAL_EN_AR(
-        "Shipped and maintain the Ashafaq Car Wash production platform — 15,000+ active users and 14,000+ completed wash operations, live on the App Store and Google Play.",
-        "أطلقت وأصون منصة الشفق لغسيل السيارات في الإنتاج — أكثر من 15,000 مستخدم نشط و14,000 عملية غسيل مُنجزة، متاحة على App Store وGoogle Play.",
-      ),
-      VAL_EN_AR(
-        "Own a two-app mobile stack (Client and Worker) backed by a shared Firebase + REST platform.",
-        "أملك بنية موبايل من تطبيقين (العميل والعامل) مدعومة بمنصة مشتركة من Firebase وREST.",
-      ),
-      VAL_EN_AR(
-        "Integrated MyFatoorah payments, FCM-driven order notifications, and a real-time order lifecycle that syncs across customer and worker roles.",
-        "نفّذت مدفوعات ماي فاتورة وإشعارات الطلبات عبر FCM ودورة حياة طلب فعليّة تتزامن بين دوري العميل والعامل.",
-      ),
-      VAL_EN_AR(
-        "Drove Clean Architecture and Bloc adoption so the codebase scales as the product grows.",
-        "قُدتُ تبنّي Clean Architecture وBloc كي تتوسّع قاعدة الكود مع نمو المنتج.",
-      ),
-    ],
-  },
-];
-
-export const heroStats: { label: LS; value: string; icon: LucideIcon }[] = [
-  { label: VAL_EN_AR("Active users", "مستخدمون نشطون"), value: "15,000+", icon: Sparkles },
-  { label: VAL_EN_AR("Operations completed", "عمليات مُنجزة"), value: "14,000+", icon: CreditCard },
-  { label: VAL_EN_AR("Production apps", "تطبيقات إنتاجية"), value: "2", icon: Layers },
-];
-
-export const featureIcons = {
-  database: Database,
-  branch: GitBranch,
-  layers: Layers,
-  boxes: Boxes,
-  workflow: Workflow,
-  bell: Bell,
-};

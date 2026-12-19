@@ -1,51 +1,49 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Layers, ShieldCheck, Workflow, Zap } from "lucide-react";
-import { Section } from "./ui/Section";
-import { container, fadeUp, viewportOnce } from "./motion";
+import Image from "next/image";
 import { useLocale } from "./i18n/LocaleProvider";
+import { Section } from "./ui/Section";
 
 export function About() {
   const { t } = useLocale();
-  const pillars = [
-    { icon: Layers, ...t.about.pillars.clean },
-    { icon: Workflow, ...t.about.pillars.bloc },
-    { icon: ShieldCheck, ...t.about.pillars.prod },
-    { icon: Zap, ...t.about.pillars.ui },
-  ];
-
   return (
-    <Section id="about" eyebrow={t.about.eyebrow} title={t.about.title} subtitle={t.about.subtitle}>
-      <motion.div
-        variants={container(0.08)}
-        initial="hidden"
-        whileInView="show"
-        viewport={viewportOnce}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-      >
-        {pillars.map((p) => {
-          const Icon = p.icon;
-          return (
-            <motion.div
-              key={p.t}
-              variants={fadeUp}
-              whileHover={{ y: -3 }}
-              transition={{ type: "spring", stiffness: 300, damping: 22 }}
-              className="group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 transition-colors hover:border-accent/30 hover:bg-white/[0.035]"
-            >
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-accent/[0.06] via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-              <div className="relative">
-                <div className="inline-grid size-10 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-accent">
-                  <Icon size={18} />
-                </div>
-                <h3 className="mt-4 text-lg font-semibold tracking-tight text-white">{p.t}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{p.b}</p>
+    <Section id="about" title={t.about.title}>
+      <div className="grid gap-10 lg:grid-cols-[19rem_1fr] lg:gap-14">
+        <div className="flex flex-col gap-8 sm:flex-row lg:flex-col">
+          <Image
+            src="/images/mohammed-alomari.jpg"
+            alt={t.about.photoAlt}
+            width={640}
+            height={640}
+            sizes="(min-width: 1024px) 304px, (min-width: 640px) 260px, 90vw"
+            className="aspect-square w-full rounded-3xl object-cover sm:w-64 lg:w-full"
+          />
+          <dl className="flex flex-col gap-5">
+            {t.about.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt className="text-sm font-semibold text-accent">{fact.label}</dt>
+                {fact.lines.map((line) => (
+                  <dd key={line} className="mt-1 text-sm leading-relaxed text-muted">
+                    <bdi>{line}</bdi>
+                  </dd>
+                ))}
               </div>
-            </motion.div>
-          );
-        })}
-      </motion.div>
+            ))}
+          </dl>
+        </div>
+
+        <div>
+          <p className="max-w-2xl text-pretty text-lg leading-relaxed text-muted sm:text-xl sm:leading-relaxed">{t.about.subtitle}</p>
+          <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            {t.about.pillars.map((pillar) => (
+              <div key={pillar.title}>
+                <h3 className="text-lg font-semibold tracking-tight">{pillar.title}</h3>
+                <p className="mt-2 text-pretty leading-relaxed text-muted">{pillar.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </Section>
   );
 }
